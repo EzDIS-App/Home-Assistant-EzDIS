@@ -1,0 +1,137 @@
+# EzDIS EV chargers for Home Assistant
+
+Read-only live data of the EV chargers of an EzDIS or EzGYM account in Home Assistant. One request brings every
+charger of the account.
+
+[Deutsch weiter unten](#deutsch)
+
+## What you get
+
+One device per charger, with:
+
+| Entity | Type | Notes |
+| --- | --- | --- |
+| Status | sensor (enum) | available, charging, paused, fault, offline… |
+| Total energy | sensor, kWh, `total_increasing` | Sum of every charge of the charger. Always grows. Use it in the Energy dashboard. |
+| Energy this month | sensor, kWh | Current month in the account's time zone (for the German THG quota). |
+| Meter reading | sensor, kWh, diagnostic | The charger's own meter register, when it reports one. Not for statistics. |
+
+And per connector:
+
+| Entity | Type | Notes |
+| --- | --- | --- |
+| Plugged in | binary_sensor (plug) | Unknown while the charger is offline. |
+| Connector status | sensor (enum) | OCPP status of the connector. |
+| Charge energy | sensor, kWh | Charge in progress; 0 between charges. |
+| Charge cost | sensor, monetary | Provisional cost of the charge in progress, in its currency. |
+| Charging power | sensor, kW | |
+| Charging by | sensor | Customer or staff name, or the vehicle make and model; «QR» or «Unknown». Plates and card numbers are never sent. If the token was created without «Show who is charging», it only says «Occupied». |
+
+There are no switches or commands: the integration cannot start, stop or change anything.
+
+## Install
+
+1. In the EzDIS app open **Chargers › Settings › Home Assistant** and create a token. Copy it: it is shown only once.
+2. Install the integration, either way:
+   - **Download from the app:** on the same screen, **Download the integration (.zip)**. Copy the `ezdis` folder
+     (inside `custom_components` in the zip) into the `config/custom_components` folder of your Home Assistant and
+     restart Home Assistant.
+   - **HACS:** add `https://github.com/EzDIS-App/Home-Assistant-EzDIS` in **HACS › Custom repositories** (category *Integration*), install
+     «EzDIS EV chargers» and restart Home Assistant.
+3. **Settings › Devices & services › Add integration › EzDIS EV chargers**. Enter the account address (the one you use to open
+   the app, for example `company.ezdis.net`) and the token.
+
+## How often it updates
+
+With **Adjust the interval automatically** (on by default, under **Configure**) the integration asks every 15 seconds
+while a vehicle is plugged in or charging on a connected charger, and every 2 minutes when everything is free, offline
+or faulted. While there is activity, a change of state shows up in Home Assistant within 15 seconds; when everything is
+idle, a newly plugged-in vehicle can take up to 2 minutes to appear.
+
+The interval you choose (5 to 600 seconds, default 15) is always the minimum: choose 60 and it asks every 60 seconds
+even while charging; choose 5 and the server's 15 seconds apply while charging. With automatic adjustment off, your
+interval is used all the time. When nothing changed since the last answer the server replies `304 Not Modified` and
+nothing is downloaded again.
+
+The kWh of a charge move as often as the charger sends readings (its sending interval, usually 10 to 60 seconds, is in
+the charger's configuration in the app). Polling faster than that does not make the data fresher.
+
+If the service is busy or paused it answers with `Retry-After` and the integration waits that long (never more than
+30 minutes); if it is down, it waits twice your interval each time (up to 5 minutes, and never sooner than the current
+interval) and the entities become unavailable until it answers again. If the token is revoked, or its user can no
+longer see the chargers, Home Assistant asks for a new token. A suspended account makes the entities unavailable
+without asking for a token.
+
+A custom **API URL** (advanced mode) must use `https://`. Plain `http://` is accepted only for `localhost` or a
+literal private IP address (a test server at home); for any other name tick **Accept unencrypted http**.
+
+## Development
+
+The integration is in `custom_components/ezdis`. Tests use
+[pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component):
+
+```sh
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt
+python -m pytest -q
+```
+
+Issues and suggestions: [GitHub issues](https://github.com/EzDIS-App/Home-Assistant-EzDIS/issues).
+
+---
+
+## Deutsch
+
+Live-Daten der Ladestationen eines EzDIS- oder EzGYM-Kontos in Home Assistant, nur lesend. Eine Abfrage liefert alle
+Ladestationen des Kontos.
+
+### Was du bekommst
+
+Ein Gerät pro Ladestation mit Status, **Gesamtenergie** (kWh, Summe aller Ladevorgänge, `total_increasing`, passend
+für das Energie-Dashboard), **Energie diesen Monat** (laufender Monat in der Zeitzone des Kontos, für die THG-Quote)
+und **Zählerstand** (der eigene Zähler der Ladestation, als Diagnose, nicht für Statistiken). Pro Ladepunkt:
+**Eingesteckt**, Status des Ladepunkts, **Energie Ladevorgang**, **Kosten Ladevorgang** (vorläufig, in der Währung des
+Ladevorgangs), Ladeleistung und **Lädt gerade** (Kunde oder Mitarbeiter, oder Marke und Modell des Fahrzeugs, sonst
+„QR“ oder „Unbekannt“; Kennzeichen und Kartennummern werden nie übertragen; wurde der Token ohne „Anzeigen, wer lädt“
+erstellt, steht dort nur „Belegt“).
+
+Es gibt keine Schalter und keine Befehle: Die Integration kann nichts starten, stoppen oder ändern.
+
+### Installation
+
+1. Öffne in der EzDIS-App **Ladestationen › Einstellungen › Home Assistant** und erstelle einen Token. Kopiere ihn
+   sofort: Er wird nur einmal angezeigt.
+2. Installiere die Integration auf einem der beiden Wege:
+   - **Download aus der App:** Auf demselben Bildschirm **Integration herunterladen (.zip)**. Kopiere den Ordner
+     `ezdis` (im ZIP unter `custom_components`) in den Ordner `config/custom_components` deines Home Assistant und
+     starte Home Assistant neu.
+   - **HACS:** Füge `https://github.com/EzDIS-App/Home-Assistant-EzDIS` unter **HACS › Benutzerdefinierte Repositories** hinzu (Kategorie
+     *Integration*), installiere „EzDIS EV chargers“ und starte Home Assistant neu.
+3. **Einstellungen › Geräte & Dienste › Integration hinzufügen › EzDIS EV chargers**. Gib die Kontoadresse ein (die Adresse, mit
+   der du die App öffnest, zum Beispiel `firma.ezdis.net`) und den Token.
+
+### Wie oft aktualisiert wird
+
+Mit **Intervall automatisch anpassen** (standardmäßig an, unter **Konfigurieren**) fragt die Integration alle
+15 Sekunden, solange an einer verbundenen Ladestation ein Fahrzeug eingesteckt ist oder lädt, und alle 2 Minuten,
+wenn alles frei, offline oder gestört ist. Bei Aktivität siehst du eine Statusänderung in Home Assistant nach
+höchstens 15 Sekunden; ist alles frei, kann ein neu eingestecktes Fahrzeug bis zu 2 Minuten brauchen.
+
+Das Intervall, das du wählst (5 bis 600 Sekunden, Standard 15), ist immer das Minimum: Wählst du 60, wird auch beim
+Laden alle 60 Sekunden gefragt; wählst du 5, gelten beim Laden die 15 Sekunden des Servers. Ohne automatische
+Anpassung gilt dein Intervall immer. Hat sich seit der letzten Antwort nichts geändert, antwortet der Server mit
+`304 Not Modified` und es wird nichts erneut heruntergeladen.
+
+Die kWh eines Ladevorgangs steigen so oft, wie die Ladestation Messwerte sendet (das Sendeintervall, meist 10 bis
+60 Sekunden, stellst du in der Konfiguration der Ladestation in der App ein); schneller abfragen macht die Daten
+nicht aktueller.
+
+Ist der Dienst ausgelastet oder pausiert, antwortet er mit `Retry-After` und die Integration wartet so lange (nie
+länger als 30 Minuten); ist er nicht erreichbar, wartet sie jedes Mal das Doppelte deines Intervalls (bis zu
+5 Minuten, nie kürzer als das aktuelle Intervall) und die Entitäten sind nicht verfügbar, bis er wieder antwortet.
+Wird der Token widerrufen oder darf sein Benutzer die Ladestationen nicht mehr sehen, fragt Home Assistant nach einem
+neuen Token. Ein gesperrtes Konto macht die Entitäten nicht verfügbar, ohne nach einem Token zu fragen.
+
+Eine eigene **API-URL** (erweiterter Modus) muss `https://` verwenden. Einfaches `http://` geht nur mit `localhost`
+oder einer privaten IP-Adresse (ein Testserver zu Hause); für jeden anderen Namen kreuze **Unverschlüsseltes http
+akzeptieren** an.

@@ -1,0 +1,144 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cuenta de EzDIS",
+        "description": "Crear un token de solo lectura en la app de EzDIS: Cargadores › Ajustes › Home Assistant. Escribir la dirección con la que se abre la app.",
+        "data": {
+          "account": "Dirección de la cuenta",
+          "token": "Token de solo lectura",
+          "api_url": "URL de la API (avanzado)",
+          "allow_insecure_http": "Acepto http sin cifrar"
+        },
+        "data_description": {
+          "account": "Por ejemplo empresa.ezdis.net"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Token nuevo para {account}",
+        "description": "El token se revocó o ya no tiene acceso. Crear uno nuevo en Cargadores › Ajustes › Home Assistant.",
+        "data": {
+          "token": "Token de solo lectura"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "El token no es válido, se revocó o su usuario no puede ver los cargadores.",
+      "invalid_account": "No hay ninguna cuenta con esa dirección.",
+      "cannot_connect": "No se pudo conectar. Revisar la dirección y probar de nuevo.",
+      "account_unavailable": "La cuenta está suspendida o no está disponible ahora.",
+      "insecure_url": "Usar https://. http:// sin cifrar solo funciona con localhost o una IP privada, o marcando «Acepto http sin cifrar»."
+    },
+    "abort": {
+      "already_configured": "Esta cuenta ya está configurada.",
+      "reauth_successful": "Token actualizado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Consulta",
+        "data": {
+          "scan_interval": "Actualizar cada (segundos)",
+          "adaptive_interval": "Ajustar el intervalo solo"
+        },
+        "data_description": {
+          "adaptive_interval": "Unos 15 s mientras hay un vehículo enchufado o cargando, unos 2 minutos cuando todo está libre. El intervalo de arriba es siempre el mínimo."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "plugged": {
+        "name": "Enchufado"
+      },
+      "plugged_connector": {
+        "name": "Toma {connector} enchufada"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Estado",
+        "state": {
+          "waiting": "Esperando la primera conexión",
+          "available": "Disponible",
+          "preparing": "Preparando",
+          "charging": "Cargando",
+          "suspended": "En pausa",
+          "finishing": "Terminando",
+          "faulted": "Falla",
+          "offline": "Desconectado",
+          "unavailable": "Fuera de servicio"
+        }
+      },
+      "total_energy": {
+        "name": "Energía total"
+      },
+      "month_energy": {
+        "name": "Energía de este mes"
+      },
+      "connector_status": {
+        "name": "Estado de la toma",
+        "state": {
+          "available": "Disponible",
+          "preparing": "Preparando",
+          "charging": "Cargando",
+          "suspended_ev": "Pausada por el vehículo",
+          "suspended_evse": "Pausada por el cargador",
+          "finishing": "Terminando",
+          "reserved": "Reservada",
+          "unavailable": "Fuera de servicio",
+          "faulted": "Falla",
+          "occupied": "Ocupada",
+          "offline": "Desconectado",
+          "unknown": "Desconocido"
+        }
+      },
+      "connector_status_connector": {
+        "name": "Estado de la toma {connector}",
+        "state": {
+          "available": "Disponible",
+          "preparing": "Preparando",
+          "charging": "Cargando",
+          "suspended_ev": "Pausada por el vehículo",
+          "suspended_evse": "Pausada por el cargador",
+          "finishing": "Terminando",
+          "reserved": "Reservada",
+          "unavailable": "Fuera de servicio",
+          "faulted": "Falla",
+          "occupied": "Ocupada",
+          "offline": "Desconectado",
+          "unknown": "Desconocido"
+        }
+      },
+      "session_energy": {
+        "name": "Energía de la carga"
+      },
+      "session_energy_connector": {
+        "name": "Energía de la carga, toma {connector}"
+      },
+      "session_cost": {
+        "name": "Costo de la carga"
+      },
+      "session_cost_connector": {
+        "name": "Costo de la carga, toma {connector}"
+      },
+      "power": {
+        "name": "Potencia de carga"
+      },
+      "power_connector": {
+        "name": "Potencia de carga, toma {connector}"
+      },
+      "charging_by": {
+        "name": "Quién carga"
+      },
+      "charging_by_connector": {
+        "name": "Quién carga en la toma {connector}"
+      },
+      "meter_reading": {
+        "name": "Lectura del medidor"
+      }
+    }
+  }
+}

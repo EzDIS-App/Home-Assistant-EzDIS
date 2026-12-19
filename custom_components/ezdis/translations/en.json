@@ -1,0 +1,144 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EzDIS account",
+        "description": "Create a read-only token in the EzDIS app: Chargers › Settings › Home Assistant. Enter the address you use to open the app.",
+        "data": {
+          "account": "Account address",
+          "token": "Read-only token",
+          "api_url": "API URL (advanced)",
+          "allow_insecure_http": "Accept unencrypted http"
+        },
+        "data_description": {
+          "account": "For example company.ezdis.net"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New token for {account}",
+        "description": "The token was revoked or no longer has access. Create a new one in Chargers › Settings › Home Assistant.",
+        "data": {
+          "token": "Read-only token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The token is invalid, was revoked or its user cannot view the chargers.",
+      "invalid_account": "No account with that address.",
+      "cannot_connect": "Could not connect. Check the address and try again.",
+      "account_unavailable": "The account is suspended or not available right now.",
+      "insecure_url": "Use https://. Plain http:// works only with localhost or a private IP address, or if you tick «Accept unencrypted http»."
+    },
+    "abort": {
+      "already_configured": "This account is already set up.",
+      "reauth_successful": "Token updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling",
+        "data": {
+          "scan_interval": "Refresh every (seconds)",
+          "adaptive_interval": "Adjust the interval automatically"
+        },
+        "data_description": {
+          "adaptive_interval": "About 15 s while a vehicle is plugged in or charging, about 2 minutes when everything is free. The interval above is always the minimum."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "plugged": {
+        "name": "Plugged in"
+      },
+      "plugged_connector": {
+        "name": "Connector {connector} plugged in"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "waiting": "Waiting for first connection",
+          "available": "Available",
+          "preparing": "Preparing",
+          "charging": "Charging",
+          "suspended": "Paused",
+          "finishing": "Finishing",
+          "faulted": "Fault",
+          "offline": "Offline",
+          "unavailable": "Out of service"
+        }
+      },
+      "total_energy": {
+        "name": "Total energy"
+      },
+      "month_energy": {
+        "name": "Energy this month"
+      },
+      "connector_status": {
+        "name": "Connector status",
+        "state": {
+          "available": "Available",
+          "preparing": "Preparing",
+          "charging": "Charging",
+          "suspended_ev": "Paused by vehicle",
+          "suspended_evse": "Paused by charger",
+          "finishing": "Finishing",
+          "reserved": "Reserved",
+          "unavailable": "Out of service",
+          "faulted": "Fault",
+          "occupied": "Occupied",
+          "offline": "Offline",
+          "unknown": "Unknown"
+        }
+      },
+      "connector_status_connector": {
+        "name": "Connector {connector} status",
+        "state": {
+          "available": "Available",
+          "preparing": "Preparing",
+          "charging": "Charging",
+          "suspended_ev": "Paused by vehicle",
+          "suspended_evse": "Paused by charger",
+          "finishing": "Finishing",
+          "reserved": "Reserved",
+          "unavailable": "Out of service",
+          "faulted": "Fault",
+          "occupied": "Occupied",
+          "offline": "Offline",
+          "unknown": "Unknown"
+        }
+      },
+      "session_energy": {
+        "name": "Charge energy"
+      },
+      "session_energy_connector": {
+        "name": "Connector {connector} charge energy"
+      },
+      "session_cost": {
+        "name": "Charge cost"
+      },
+      "session_cost_connector": {
+        "name": "Connector {connector} charge cost"
+      },
+      "power": {
+        "name": "Charging power"
+      },
+      "power_connector": {
+        "name": "Connector {connector} charging power"
+      },
+      "charging_by": {
+        "name": "Charging by"
+      },
+      "charging_by_connector": {
+        "name": "Connector {connector} charging by"
+      },
+      "meter_reading": {
+        "name": "Meter reading"
+      }
+    }
+  }
+}

@@ -1,0 +1,196 @@
+"""Config flow: account + token, errors, duplicates and reauth."""
+
+from __future__ import annotations
+
+import pytest
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.ezdis.api import default_api_url, is_secure_api_url
+from custom_components.ezdis.const import (
+    CONF_ACCOUNT,
+    CONF_ADAPTIVE,
+    CONF_ALLOW_HTTP,
+    CONF_API_URL,
+    CONF_SCAN_INTERVAL,
+    CONF_TOKEN,
+    DOMAIN,
+)
+
+from .conftest import ACCOUNT, TOKEN, URL, WWW_URL
+
+
+async def test_user_flow_normalizes_the_address_and_checks_the_token(hass: HomeAssistant, aioclient_mock, live) -> None:
+    aioclient_mock.get(URL, json=live)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_ACCOUNT: "https://Firma.ezdis.net/evChargers", CONF_TOKEN: f" {TOKEN} "}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == ACCOUNT
+    assert result["data"] == {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN}
+    _, url, _, headers = aioclient_mock.mock_calls[0]
+    assert str(url) == URL
+    assert headers["tenant-domain"] == ACCOUNT
+    assert headers["Authorization"] == f"Bearer {TOKEN}"
+
+
+async def test_ezgym_accounts_use_the_ezgym_api_and_advanced_users_can_set_one(hass: HomeAssistant, aioclient_mock, live) -> None:
+    aioclient_mock.get("https://gym.ezgym.net/api/integrations/ev-chargers/live", json=live)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ACCOUNT: "gym.ezgym.net", CONF_TOKEN: TOKEN})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    aioclient_mock.get("http://proxy-dev/api/integrations/ev-chargers/live", json=live)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER, "show_advanced_options": True}
+    )
+    # A container name is not a literal private IP: plain http needs the explicit box.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_ACCOUNT: "localhost", CONF_TOKEN: TOKEN, CONF_API_URL: "http://proxy-dev/", CONF_ALLOW_HTTP: True},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_API_URL] == "http://proxy-dev/"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error"),
+    [
+        ({"status": 401}, "invalid_auth"),
+        ({"status": 403, "json": {"reason": "forbidden"}}, "invalid_auth"),
+        ({"status": 403, "json": {"type": "FORBIDDEN"}}, "account_unavailable"),
+        ({"status": 404}, "invalid_account"),
+        ({"status": 502}, "cannot_connect"),
+    ],
+)
+async def test_user_flow_errors(hass: HomeAssistant, aioclient_mock, kwargs, error) -> None:
+    aioclient_mock.get(URL, **kwargs)
+    # A 404 on the account subdomain is retried once on the main site, which answers the same.
+    aioclient_mock.get(WWW_URL, **kwargs)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+
+
+async def test_the_same_account_is_added_once(hass: HomeAssistant, aioclient_mock, mock_entry) -> None:
+    mock_entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ACCOUNT: ACCOUNT.upper(), CONF_TOKEN: TOKEN})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert aioclient_mock.call_count == 0
+
+
+async def test_reauth_replaces_the_token(hass: HomeAssistant, aioclient_mock, mock_entry, live) -> None:
+    mock_entry.add_to_hass(hass)
+    aioclient_mock.get(URL, status=401)
+    result = await mock_entry.start_reauth_flow(hass)
+    assert result["step_id"] == "reauth_confirm"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_TOKEN: "13|revoked"})
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(URL, json=live)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_TOKEN: "14|fresh"})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert mock_entry.data[CONF_TOKEN] == "14|fresh"
+
+
+async def test_options_set_the_polling_interval(hass: HomeAssistant, aioclient_mock, mock_entry, live) -> None:
+    aioclient_mock.get(URL, json=live)
+    mock_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_entry.runtime_data.update_interval.total_seconds() == 15
+
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_SCAN_INTERVAL: 10, CONF_ADAPTIVE: False})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_entry.options == {CONF_SCAN_INTERVAL: 10, CONF_ADAPTIVE: False}
+    assert mock_entry.runtime_data.update_interval.total_seconds() == 10
+    assert mock_entry.runtime_data.adaptive is False
+
+
+async def test_a_custom_api_url_must_be_https_unless_it_is_local(hass: HomeAssistant, aioclient_mock, live) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER, "show_advanced_options": True}
+    )
+    assert CONF_ALLOW_HTTP in result["data_schema"].schema
+    for url in ("http://api.example.com", "http://nas.local", "http://proxy-dev"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: url}
+        )
+        assert result["errors"] == {CONF_API_URL: "insecure_url"}, url
+    assert aioclient_mock.call_count == 0
+
+    # «Accept unencrypted http» lets a home name through, never another scheme.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: "ftp://nas.local", CONF_ALLOW_HTTP: True}
+    )
+    assert result["errors"] == {CONF_API_URL: "insecure_url"}
+    aioclient_mock.get("http://nas.local:8080/api/integrations/ev-chargers/live", json=live)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: "http://nas.local:8080", CONF_ALLOW_HTTP: True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_API_URL] == "http://nas.local:8080"
+
+    for url in ("https://api.example.com", "http://localhost:8000", "http://127.0.0.1", "http://[::1]:8000", "http://192.168.1.20", "http://10.0.0.5:80"):
+        assert is_secure_api_url(url), url
+    for url in ("http://proxy-dev", "http://nas.local", "http://ha.localhost", "http://api.example.com", "http://8.8.8.8", "ftp://api.example.com", "api.example.com"):
+        assert not is_secure_api_url(url), url
+
+
+async def test_without_advanced_mode_there_is_no_http_box(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert CONF_ALLOW_HTTP not in result["data_schema"].schema
+    assert CONF_API_URL not in result["data_schema"].schema
+
+
+def test_the_api_lives_on_the_account_subdomain_unless_it_is_not_one_of_the_brand() -> None:
+    assert default_api_url("https://Firma.ezdis.net/evChargers") == "https://firma.ezdis.net"
+    assert default_api_url("gym.ezgym.net") == "https://gym.ezgym.net"
+    assert default_api_url("www.ezdis.net") == "https://www.ezdis.net"
+    assert default_api_url("api.ezgym.net") == "https://www.ezgym.net"
+    assert default_api_url("laden.example.de") == "https://www.ezdis.net"
+
+
+@pytest.mark.parametrize(
+    "subdomain_answer",
+    [{"status": 404}, {"status": 200, "text": "<!doctype html><html></html>", "headers": {"Content-Type": "text/html"}}],
+)
+async def test_a_subdomain_that_does_not_serve_the_api_is_retried_once_on_the_main_site(
+    hass: HomeAssistant, aioclient_mock, live, subdomain_answer
+) -> None:
+    aioclient_mock.get(URL, **subdomain_answer)
+    aioclient_mock.get(WWW_URL, json=live)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    # The check of the form (the entry setup that follows asks again, the same way).
+    assert [str(call[1]) for call in aioclient_mock.mock_calls][:2] == [URL, WWW_URL]
+    # Same account header on both: the backend checks it against the host.
+    assert all(call[3]["tenant-domain"] == ACCOUNT for call in aioclient_mock.mock_calls)
+
+
+async def test_a_configured_api_url_is_used_as_is_without_a_fallback(hass: HomeAssistant, aioclient_mock) -> None:
+    aioclient_mock.get("https://api.example.test/api/integrations/ev-chargers/live", status=404)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER, "show_advanced_options": True}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: "https://api.example.test/"}
+    )
+    assert result["errors"] == {"base": "invalid_account"}
+    assert aioclient_mock.call_count == 1

@@ -1,0 +1,144 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EzDIS-Konto",
+        "description": "Erstelle in der EzDIS-App einen Nur-Lese-Token: Ladestationen › Einstellungen › Home Assistant. Gib die Adresse ein, mit der du die App öffnest.",
+        "data": {
+          "account": "Kontoadresse",
+          "token": "Nur-Lese-Token",
+          "api_url": "API-URL (erweitert)",
+          "allow_insecure_http": "Unverschlüsseltes http akzeptieren"
+        },
+        "data_description": {
+          "account": "Zum Beispiel firma.ezdis.net"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neuer Token für {account}",
+        "description": "Der Token wurde widerrufen oder hat keinen Zugriff mehr. Erstelle einen neuen unter Ladestationen › Einstellungen › Home Assistant.",
+        "data": {
+          "token": "Nur-Lese-Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Der Token ist ungültig, wurde widerrufen oder sein Benutzer darf die Ladestationen nicht sehen.",
+      "invalid_account": "Es gibt kein Konto mit dieser Adresse.",
+      "cannot_connect": "Keine Verbindung. Prüfe die Adresse und versuche es erneut.",
+      "account_unavailable": "Das Konto ist gesperrt oder gerade nicht erreichbar.",
+      "insecure_url": "Nutze https://. Einfaches http:// geht nur mit localhost oder einer privaten IP-Adresse, oder wenn du «Unverschlüsseltes http akzeptieren» ankreuzt."
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist bereits eingerichtet.",
+      "reauth_successful": "Token aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Abfrage",
+        "data": {
+          "scan_interval": "Aktualisieren alle (Sekunden)",
+          "adaptive_interval": "Intervall automatisch anpassen"
+        },
+        "data_description": {
+          "adaptive_interval": "Etwa 15 s, solange ein Fahrzeug eingesteckt ist oder lädt, etwa 2 Minuten, wenn alles frei ist. Das Intervall oben ist immer das Minimum."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "plugged": {
+        "name": "Eingesteckt"
+      },
+      "plugged_connector": {
+        "name": "Ladepunkt {connector} eingesteckt"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "waiting": "Wartet auf erste Verbindung",
+          "available": "Verfügbar",
+          "preparing": "Vorbereitung",
+          "charging": "Lädt",
+          "suspended": "Pausiert",
+          "finishing": "Beendet",
+          "faulted": "Störung",
+          "offline": "Offline",
+          "unavailable": "Außer Betrieb"
+        }
+      },
+      "total_energy": {
+        "name": "Gesamtenergie"
+      },
+      "month_energy": {
+        "name": "Energie diesen Monat"
+      },
+      "connector_status": {
+        "name": "Status Ladepunkt",
+        "state": {
+          "available": "Verfügbar",
+          "preparing": "Vorbereitung",
+          "charging": "Lädt",
+          "suspended_ev": "Vom Fahrzeug pausiert",
+          "suspended_evse": "Von der Ladestation pausiert",
+          "finishing": "Beendet",
+          "reserved": "Reserviert",
+          "unavailable": "Außer Betrieb",
+          "faulted": "Störung",
+          "occupied": "Belegt",
+          "offline": "Offline",
+          "unknown": "Unbekannt"
+        }
+      },
+      "connector_status_connector": {
+        "name": "Status Ladepunkt {connector}",
+        "state": {
+          "available": "Verfügbar",
+          "preparing": "Vorbereitung",
+          "charging": "Lädt",
+          "suspended_ev": "Vom Fahrzeug pausiert",
+          "suspended_evse": "Von der Ladestation pausiert",
+          "finishing": "Beendet",
+          "reserved": "Reserviert",
+          "unavailable": "Außer Betrieb",
+          "faulted": "Störung",
+          "occupied": "Belegt",
+          "offline": "Offline",
+          "unknown": "Unbekannt"
+        }
+      },
+      "session_energy": {
+        "name": "Energie Ladevorgang"
+      },
+      "session_energy_connector": {
+        "name": "Energie Ladevorgang Ladepunkt {connector}"
+      },
+      "session_cost": {
+        "name": "Kosten Ladevorgang"
+      },
+      "session_cost_connector": {
+        "name": "Kosten Ladevorgang Ladepunkt {connector}"
+      },
+      "power": {
+        "name": "Ladeleistung"
+      },
+      "power_connector": {
+        "name": "Ladeleistung Ladepunkt {connector}"
+      },
+      "charging_by": {
+        "name": "Lädt gerade"
+      },
+      "charging_by_connector": {
+        "name": "Lädt gerade an Ladepunkt {connector}"
+      },
+      "meter_reading": {
+        "name": "Zählerstand"
+      }
+    }
+  }
+}

@@ -1,0 +1,260 @@
+"""Sensors: charger status and energy, and per connector status, charge kWh, cost, power and who is charging."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.sensor import (
+    RestoreSensor,
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .const import CHARGER_STATUSES, CONNECTOR_STATUSES, NOBODY
+from .coordinator import EzdisConfigEntry, EzdisCoordinator
+from .entity import EzdisChargerEntity, connector_ids
+
+PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChargerSensorDescription(SensorEntityDescription):
+    """A value of the charger."""
+
+    value: Callable[[dict[str, Any]], Any]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ConnectorSensorDescription(SensorEntityDescription):
+    """A value of one connector (connector dict, charge or None, charger)."""
+
+    value: Callable[[dict[str, Any], dict[str, Any] | None, dict[str, Any]], Any]
+
+
+def _energy(charger: dict[str, Any], key: str) -> float | None:
+    value = (charger.get("energy") or {}).get(key)
+    return float(value) if value is not None else None
+
+
+CHARGER_SENSORS: tuple[ChargerSensorDescription, ...] = (
+    ChargerSensorDescription(
+        key="status",
+        device_class=SensorDeviceClass.ENUM,
+        options=CHARGER_STATUSES,
+        value=lambda c: c.get("status") if c.get("status") in CHARGER_STATUSES else None,
+    ),
+    # Sum of every charge of the charger: always grows and never changes source. This is the one for the Energy dashboard.
+    ChargerSensorDescription(
+        key="total_energy",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=1,
+        value=lambda c: _energy(c, "totalKwh"),
+    ),
+    # The charger's own meter register (single-connector chargers that report it). Diagnostic only: a replaced meter
+    # lowers it, so it has no state class and never feeds statistics.
+    ChargerSensorDescription(
+        key="meter_reading",
+        device_class=SensorDeviceClass.ENERGY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=1,
+        value=lambda c: _energy(c, "meterKwh"),
+    ),
+    # This month in the account's time zone (German THG quota); starts again at 0 every month.
+    ChargerSensorDescription(
+        key="month_energy",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value=lambda c: _energy(c, "monthKwh"),
+    ),
+)
+
+CONNECTOR_SENSORS: tuple[ConnectorSensorDescription, ...] = (
+    ConnectorSensorDescription(
+        key="connector_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=CONNECTOR_STATUSES,
+        value=lambda conn, s, c: conn.get("status") if conn.get("status") in CONNECTOR_STATUSES else "unknown",
+    ),
+    ConnectorSensorDescription(
+        key="session_energy",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value=lambda conn, s, c: float(s.get("energyKwh") or 0) if s else 0.0,
+    ),
+    ConnectorSensorDescription(
+        key="session_cost",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=2,
+        value=lambda conn, s, c: float(s["cost"]) if s and s.get("cost") is not None else (None if s else 0.0),
+    ),
+    ConnectorSensorDescription(
+        key="power",
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT,
+        suggested_display_precision=2,
+        value=lambda conn, s, c: float(s["powerKw"]) if s and s.get("powerKw") is not None else (None if s else 0.0),
+    ),
+    ConnectorSensorDescription(
+        key="charging_by",
+        value=lambda conn, s, c: ((s.get("holder") or {}).get("display") or NOBODY) if s else NOBODY,
+    ),
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: EzdisConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the sensors of every charger, and of new chargers or connectors as they appear."""
+    coordinator = entry.runtime_data
+    known: set[tuple[int, int | None]] = set()
+
+    @callback
+    def add_new() -> None:
+        entities: list[SensorEntity] = []
+        for charger_id, charger in (coordinator.data.chargers if coordinator.data else {}).items():
+            if (charger_id, None) not in known:
+                known.add((charger_id, None))
+                entities.extend(ChargerSensor(coordinator, charger_id, d) for d in CHARGER_SENSORS)
+            ids = connector_ids(charger)
+            for connector_id in ids:
+                if (charger_id, connector_id) not in known:
+                    known.add((charger_id, connector_id))
+                    entities.extend(
+                        ConnectorSensor(coordinator, charger_id, connector_id, len(ids) > 1, d)
+                        for d in CONNECTOR_SENSORS
+                    )
+        if entities:
+            async_add_entities(entities)
+
+    add_new()
+    entry.async_on_unload(coordinator.async_add_listener(add_new))
+
+
+class ChargerSensor(EzdisChargerEntity, RestoreSensor):
+    """A sensor of the charger.
+
+    The totals remember their last value and month across restarts (RestoreSensor): without it, the first answer
+    after a restart could step back a little and the never-step-back guard would not know.
+    """
+
+    entity_description: ChargerSensorDescription
+
+    def __init__(
+        self, coordinator: EzdisCoordinator, charger_id: int, description: ChargerSensorDescription
+    ) -> None:
+        super().__init__(coordinator, charger_id, description.key)
+        self.entity_description = description
+        self._last: float | None = None
+        self._last_month: str | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the guard of the totals (value and, for the month, which month it belongs to)."""
+        key = self.entity_description.key
+        if key in ("total_energy", "month_energy"):
+            restored = await self.async_get_last_sensor_data()
+            try:
+                self._last = float(restored.native_value) if restored and restored.native_value is not None else None
+            except (TypeError, ValueError):
+                self._last = None
+            if key == "month_energy":
+                last_state = await self.async_get_last_state()
+                month = last_state.attributes.get("month") if last_state else None
+                self._last_month = month if isinstance(month, str) else None
+        await super().async_added_to_hass()
+
+    @property
+    def native_value(self) -> Any:
+        charger = self.charger
+        if charger is None:
+            return None
+        value = self.entity_description.value(charger)
+        key = self.entity_description.key
+        if key not in ("total_energy", "month_energy") or value is None:
+            return value
+        # Both feed statistics as total_increasing: a corrected charge can lower them a little for a while. Keep them
+        # from going back (less than 10 % is never a reset). The month starts again at 0 only when the month changes in
+        # the account's time zone.
+        month = (self.coordinator.data.account if self.coordinator.data else {}).get("month")
+        if key == "month_energy" and month != self._last_month:
+            self._last_month = month
+            self._last = value
+            return value
+        if self._last is not None and self._last * 0.9 <= value < self._last:
+            return self._last
+        self._last = value
+        return value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        charger = self.charger or {}
+        if self.entity_description.key == "status":
+            return {"online": charger.get("online"), "last_seen": charger.get("lastSeenAt")}
+        if self.entity_description.key == "month_energy":
+            account = self.coordinator.data.account if self.coordinator.data else {}
+            return {"month": account.get("month"), "time_zone": account.get("timezone")}
+        return None
+
+
+class ConnectorSensor(EzdisChargerEntity, SensorEntity):
+    """A sensor of one connector."""
+
+    entity_description: ConnectorSensorDescription
+
+    def __init__(
+        self,
+        coordinator: EzdisCoordinator,
+        charger_id: int,
+        connector_id: int,
+        multi: bool,
+        description: ConnectorSensorDescription,
+    ) -> None:
+        super().__init__(coordinator, charger_id, description.key, connector_id, multi)
+        self.entity_description = description
+        self._currency: str | None = None
+
+    @property
+    def native_value(self) -> Any:
+        connector = self.connector
+        if connector is None or self.charger is None:
+            return None
+        return self.entity_description.value(connector, self.session, self.charger)
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        if self.entity_description.key != "session_cost":
+            return self.entity_description.native_unit_of_measurement
+        # The currency of the charge in progress; between charges, the charger's.
+        currency = (self.session or {}).get("currency") or (self.charger or {}).get("currency")
+        if currency:
+            self._currency = str(currency).upper()
+        return self._currency
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        session = self.session
+        key = self.entity_description.key
+        if key == "charging_by" and session:
+            holder = session.get("holder") or {}
+            return {"type": holder.get("type"), "name": holder.get("name"), "vehicle": holder.get("vehicle")}
+        if key == "session_cost" and session:
+            return {"billable": session.get("billable"), "provisional": True}
+        if key == "session_energy" and session:
+            return {"started_at": session.get("startedAt"), "soc": session.get("soc")}
+        return None
