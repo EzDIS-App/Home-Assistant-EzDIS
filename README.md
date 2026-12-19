@@ -1,5 +1,12 @@
 # EzDIS EV chargers for Home Assistant
 
+[![Validate](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/validate.yml/badge.svg)](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/validate.yml)
+[![Tests](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/tests.yml/badge.svg)](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/EzDIS-App/Home-Assistant-EzDIS)](https://github.com/EzDIS-App/Home-Assistant-EzDIS/releases)
+[![License: MIT](https://img.shields.io/github/license/EzDIS-App/Home-Assistant-EzDIS)](LICENSE)
+
+[![Open your Home Assistant instance and open a repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=EzDIS-App&repository=Home-Assistant-EzDIS&category=integration)
+
 Read-only live data of the EV chargers of an EzDIS or EzGYM account in Home Assistant. One request brings every
 charger of the account.
 
@@ -36,8 +43,10 @@ There are no switches or commands: the integration cannot start, stop or change 
    - **Download from the app:** on the same screen, **Download the integration (.zip)**. Copy the `ezdis` folder
      (inside `custom_components` in the zip) into the `config/custom_components` folder of your Home Assistant and
      restart Home Assistant.
-   - **HACS:** add `https://github.com/EzDIS-App/Home-Assistant-EzDIS` in **HACS › Custom repositories** (category *Integration*), install
-     «EzDIS EV chargers» and restart Home Assistant.
+   - **Marketplace (Home Assistant 2026.11 or later) or HACS:** press the **Open your Home Assistant instance** button
+     above, or add `https://github.com/EzDIS-App/Home-Assistant-EzDIS` yourself (**Settings › Marketplace › Add from
+     link**; in HACS: **Custom repositories**, category *Integration*). Install «EzDIS EV chargers» and restart Home
+     Assistant.
 3. **Settings › Devices & services › Add integration › EzDIS EV chargers**. Enter the account address (the one you use to open
    the app, for example `company.ezdis.net`) and the token.
 
@@ -105,8 +114,10 @@ Es gibt keine Schalter und keine Befehle: Die Integration kann nichts starten, s
    - **Download aus der App:** Auf demselben Bildschirm **Integration herunterladen (.zip)**. Kopiere den Ordner
      `ezdis` (im ZIP unter `custom_components`) in den Ordner `config/custom_components` deines Home Assistant und
      starte Home Assistant neu.
-   - **HACS:** Füge `https://github.com/EzDIS-App/Home-Assistant-EzDIS` unter **HACS › Benutzerdefinierte Repositories** hinzu (Kategorie
-     *Integration*), installiere „EzDIS EV chargers“ und starte Home Assistant neu.
+   - **Marketplace (ab Home Assistant 2026.11) oder HACS:** Drücke oben den Button **Open your Home Assistant
+     instance** oder füge `https://github.com/EzDIS-App/Home-Assistant-EzDIS` selbst als Link unter **Einstellungen ›
+     Marketplace** hinzu (in HACS: **Benutzerdefinierte Repositories**, Kategorie *Integration*).
+     Installiere „EzDIS EV chargers“ und starte Home Assistant neu.
 3. **Einstellungen › Geräte & Dienste › Integration hinzufügen › EzDIS EV chargers**. Gib die Kontoadresse ein (die Adresse, mit
    der du die App öffnest, zum Beispiel `firma.ezdis.net`) und den Token.
 
