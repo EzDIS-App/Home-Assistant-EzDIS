@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a new entity, attribute or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do in Home Assistant?
+      description: Describe the automation, dashboard or statistic you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Which data or entity would help?
+  - type: input
+    id: charger
+    attributes:
+      label: Charger make and model (if relevant)

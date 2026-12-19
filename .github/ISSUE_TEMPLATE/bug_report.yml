@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in the integration does not work as described in the README.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please never paste your token, your account address or customer names here.
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version
+      description: Settings › Devices & services › EzDIS EV chargers, or the version in the Marketplace.
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: How did you install it?
+      options:
+        - Marketplace / HACS
+        - Zip downloaded from the EzDIS app
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: charger
+    attributes:
+      label: Charger make and model (if the problem is about one charger)
+      placeholder: "KEBA P30, OCPP 1.6J"
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Enable debug logging for the integration (Settings › Devices & services › EzDIS EV chargers › Enable debug logging),
+        reproduce the problem and paste the relevant lines. Remove tokens, account addresses and personal names first.
+      render: text
