@@ -28,6 +28,26 @@
         "data": {
           "token": "Token de solo lectura"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigurar {account}",
+        "description": "Cambiar el token o el servidor de esta cuenta. La dirección de la cuenta no se puede cambiar: para usar otra cuenta, agregar la integración de nuevo.",
+        "data": {
+          "token": "Token de solo lectura"
+        },
+        "data_description": {
+          "token": "Dejar vacío para conservar el token actual."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avanzado: servidor propio",
+            "description": "Solo para un servidor de prueba. Dejar vacío para usar los servidores de EzDIS.",
+            "data": {
+              "api_url": "URL de la API",
+              "allow_insecure_http": "Acepto http sin cifrar"
+            }
+          }
+        }
       }
     },
     "error": {
@@ -39,7 +59,8 @@
     },
     "abort": {
       "already_configured": "Esta cuenta ya está configurada.",
-      "reauth_successful": "Token actualizado."
+      "reauth_successful": "Token actualizado.",
+      "reconfigure_successful": "La cuenta se actualizó."
     }
   },
   "options": {
@@ -162,6 +183,20 @@
       "month_collected_net": {
         "name": "Ya cobrado (neto)"
       }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "El token de {account} se revocó o su usuario ya no puede ver los cargadores."
+    },
+    "cannot_connect": {
+      "message": "No se pudieron leer los cargadores: {error}"
+    },
+    "account_not_found": {
+      "message": "La cuenta {account} no existe."
+    },
+    "account_unavailable": {
+      "message": "La cuenta {account} está suspendida o no está disponible en este momento."
     }
   }
 }

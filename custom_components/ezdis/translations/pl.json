@@ -28,6 +28,26 @@
         "data": {
           "token": "Token tylko do odczytu"
         }
+      },
+      "reconfigure": {
+        "title": "Zmień konfigurację {account}",
+        "description": "Zmień token lub serwer tego konta. Adresu konta nie można zmienić: aby użyć innego konta, dodaj integrację ponownie.",
+        "data": {
+          "token": "Token tylko do odczytu"
+        },
+        "data_description": {
+          "token": "Zostaw puste, aby zachować obecny token."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Zaawansowane: własny serwer",
+            "description": "Tylko dla serwera testowego. Zostaw puste, aby używać serwerów EzDIS.",
+            "data": {
+              "api_url": "Adres URL API",
+              "allow_insecure_http": "Akceptuj nieszyfrowane http"
+            }
+          }
+        }
       }
     },
     "error": {
@@ -39,7 +59,8 @@
     },
     "abort": {
       "already_configured": "To konto jest już skonfigurowane.",
-      "reauth_successful": "Token zaktualizowany."
+      "reauth_successful": "Token zaktualizowany.",
+      "reconfigure_successful": "Konto zostało zaktualizowane."
     }
   },
   "options": {
@@ -162,6 +183,20 @@
       "month_collected_net": {
         "name": "Już pobrano (netto)"
       }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Token konta {account} został odwołany lub jego użytkownik nie widzi już ładowarek."
+    },
+    "cannot_connect": {
+      "message": "Nie udało się odczytać ładowarek: {error}"
+    },
+    "account_not_found": {
+      "message": "Konto {account} nie istnieje."
+    },
+    "account_unavailable": {
+      "message": "Konto {account} jest zawieszone lub chwilowo niedostępne."
     }
   }
 }

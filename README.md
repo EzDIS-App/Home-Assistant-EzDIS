@@ -1,7 +1,7 @@
 # EzDIS EV chargers for Home Assistant
 
 [![Validate](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/validate.yml/badge.svg)](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/validate.yml)
-[![Tests](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/tests.yml/badge.svg)](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/tests.yml)
+[![CI](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/ci.yml/badge.svg)](https://github.com/EzDIS-App/Home-Assistant-EzDIS/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/EzDIS-App/Home-Assistant-EzDIS)](https://github.com/EzDIS-App/Home-Assistant-EzDIS/releases)
 [![License: MIT](https://img.shields.io/github/license/EzDIS-App/Home-Assistant-EzDIS)](LICENSE)
 
@@ -88,16 +88,58 @@ without asking for a token.
 A custom **API URL** (in the collapsed **Advanced: own server** section of the setup form) must use `https://`. Plain `http://` is accepted only for `localhost` or a
 literal private IP address (a test server at home); for any other name tick **Accept unencrypted http**.
 
+## Change the token or the server
+
+**Settings › Devices & services › EzDIS EV chargers › ⋮ › Reconfigure** takes a new token (leave it empty to keep the
+current one) or a different server, without removing the integration or losing the entity history. The account
+address cannot change: for another account, add the integration again. The polling intervals are under **Configure**.
+
+## Troubleshooting
+
+- **«The token is invalid»**: create a new token in the app (**Chargers › Settings › Home Assistant**). A revoked
+  token, or a user that can no longer view the chargers, makes Home Assistant ask for a new one by itself.
+- **«No account with that address»**: enter the address you open the app with, for example `company.ezdis.net`, not
+  `www.ezdis.net`.
+- **Entities unavailable**: the charger is not in the last answer, the service could not be reached, or the account is
+  suspended. The reason is on the integration card.
+- **Debug log**: on the integration page, **Enable debug logging**, reproduce the problem, then disable it to download
+  the log.
+- **Diagnostics**: on the integration page, **⋮ › Download diagnostics**. The file leaves out the token, the account
+  address and the names of customers, vehicles and chargers, so it can be attached to an issue.
+- A charger removed from the account stays as a device until you delete it (**device page › ⋮ › Delete**). A charger
+  that is still in the account cannot be deleted: it would come back at the next poll.
+
+## Remove
+
+**Settings › Devices & services › EzDIS EV chargers › ⋮ › Delete**. Then revoke the token in the app. If you installed
+it from the Marketplace or HACS, uninstall it there too; if you copied the folder, delete `custom_components/ezdis`
+and restart Home Assistant.
+
 ## Development
 
-The integration is in `custom_components/ezdis`. Tests use
-[pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component):
+The integration is in `custom_components/ezdis`. Supported: Home Assistant 2025.9 or later (`hacs.json`); CI runs
+against the version that
+[pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) pins in
+`requirements_test.txt`.
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install -r requirements_test.txt
-python -m pytest -q
+pip install -r requirements_dev.txt
+pre-commit install          # ruff check and ruff format on every commit
+ruff check . && ruff format --check .
+mypy                        # strict
+python -m pytest --cov      # fails under 95 % coverage
 ```
+
+Or without installing anything, in Docker:
+
+```sh
+docker run --rm -v "$PWD":/w -w /w python:3.14-slim sh -c \
+  "pip install -q -r requirements_dev.txt && ruff check . && ruff format --check . && mypy && python -m pytest --cov"
+```
+
+Every push runs the `Validate` workflow (HACS action and hassfest) and `CI` (ruff, mypy, pytest). Releases are tagged
+with the `version` of `manifest.json` (no `v` prefix) and list the changes in `CHANGELOG.md`.
 
 Issues and suggestions: [GitHub issues](https://github.com/EzDIS-App/Home-Assistant-EzDIS/issues).
 
@@ -168,3 +210,32 @@ neuen Token. Ein gesperrtes Konto macht die Entitäten nicht verfügbar, ohne na
 Eine eigene **API-URL** (im eingeklappten Abschnitt **Erweitert: eigener Server** des Einrichtungsformulars) muss `https://` verwenden. Einfaches `http://` geht nur mit `localhost`
 oder einer privaten IP-Adresse (ein Testserver zu Hause); für jeden anderen Namen kreuze **Unverschlüsseltes http
 akzeptieren** an.
+
+### Token oder Server ändern
+
+**Einstellungen › Geräte & Dienste › EzDIS EV chargers › ⋮ › Neu konfigurieren** nimmt einen neuen Token (leer
+lassen, um den aktuellen zu behalten) oder einen anderen Server, ohne die Integration zu entfernen oder den Verlauf der
+Entitäten zu verlieren. Die Kontoadresse lässt sich nicht ändern: Für ein anderes Konto füge die Integration erneut
+hinzu. Die Abfrageintervalle stehen unter **Konfigurieren**.
+
+### Fehlerbehebung
+
+- **„Der Token ist ungültig“**: Erstelle in der App einen neuen Token (**Ladestationen › Einstellungen › Home
+  Assistant**). Bei einem widerrufenen Token oder einem Benutzer, der die Ladestationen nicht mehr sehen darf, fragt
+  Home Assistant von selbst nach einem neuen.
+- **„Es gibt kein Konto mit dieser Adresse“**: Gib die Adresse ein, mit der du die App öffnest, zum Beispiel `firma.ezdis.net`,
+  nicht `www.ezdis.net`.
+- **Entitäten nicht verfügbar**: Die Ladestation fehlt in der letzten Antwort, der Dienst war nicht erreichbar oder das
+  Konto ist gesperrt. Der Grund steht auf der Karte der Integration.
+- **Debug-Protokoll**: Auf der Seite der Integration **Debug-Protokollierung aktivieren**, den Fehler nachstellen und
+  wieder deaktivieren, um das Protokoll herunterzuladen.
+- **Diagnose**: Auf der Seite der Integration **⋮ › Diagnose herunterladen**. Die Datei enthält weder den Token noch
+  die Kontoadresse oder Namen von Kunden, Fahrzeugen und Ladestationen und kann an ein Issue angehängt werden.
+- Eine aus dem Konto entfernte Ladestation bleibt als Gerät, bis du sie löschst (**Geräteseite › ⋮ › Löschen**). Eine
+  Ladestation, die noch im Konto ist, lässt sich nicht löschen: Sie käme bei der nächsten Abfrage zurück.
+
+### Entfernen
+
+**Einstellungen › Geräte & Dienste › EzDIS EV chargers › ⋮ › Löschen**. Danach den Token in der App widerrufen. Bei
+Installation über Marketplace oder HACS dort auch deinstallieren; bei kopiertem Ordner `custom_components/ezdis`
+löschen und Home Assistant neu starten.

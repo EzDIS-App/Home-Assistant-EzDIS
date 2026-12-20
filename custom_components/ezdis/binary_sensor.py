@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -24,12 +27,18 @@ async def async_setup_entry(
     @callback
     def add_new() -> None:
         entities: list[PluggedSensor] = []
-        for charger_id, charger in (coordinator.data.chargers if coordinator.data else {}).items():
+        for charger_id, charger in (
+            coordinator.data.chargers if coordinator.data else {}
+        ).items():
             ids = connector_ids(charger)
             for connector_id in ids:
                 if (charger_id, connector_id) not in known:
                     known.add((charger_id, connector_id))
-                    entities.append(PluggedSensor(coordinator, charger_id, connector_id, len(ids) > 1))
+                    entities.append(
+                        PluggedSensor(
+                            coordinator, charger_id, connector_id, len(ids) > 1
+                        )
+                    )
         if entities:
             async_add_entities(entities)
 
@@ -43,12 +52,18 @@ class PluggedSensor(EzdisChargerEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.PLUG
 
     def __init__(
-        self, coordinator: EzdisCoordinator, charger_id: int, connector_id: int, multi: bool
+        self,
+        coordinator: EzdisCoordinator,
+        charger_id: int,
+        connector_id: int,
+        multi: bool,
     ) -> None:
+        """Initialize the sensor of one connector."""
         super().__init__(coordinator, charger_id, "plugged", connector_id, multi)
 
     @property
     def is_on(self) -> bool | None:
+        """Return true when a vehicle is plugged in."""
         connector = self.connector
         if connector is None:
             return None

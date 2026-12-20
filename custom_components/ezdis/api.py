@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 import ipaddress
 import re
-from typing import Any
+from typing import Any, Final
 from urllib.parse import urlsplit
 
 import aiohttp
 
 from .const import LIVE_PATH
 
-TIMEOUT = aiohttp.ClientTimeout(total=20)
+TIMEOUT: Final = aiohttp.ClientTimeout(total=20)
 
 
 class EzdisError(Exception):
@@ -35,7 +34,10 @@ class EzdisConnectionError(EzdisError):
     503 is also the answer when the live API is switched off on the server: wait (Retry-After), never ask for a token.
     """
 
-    def __init__(self, message: str, retry_after: float | None = None, backoff: bool = True) -> None:
+    def __init__(
+        self, message: str, retry_after: float | None = None, *, backoff: bool = True
+    ) -> None:
+        """Keep how long to wait (Retry-After) and whether to back off."""
         super().__init__(message)
         self.retry_after = retry_after
         # False for answers that are not about load (a suspended account): no exponential backoff.
@@ -46,6 +48,7 @@ class EzdisAccountUnavailableError(EzdisConnectionError):
     """403 that is not about the token (for example, a suspended account): no new token is needed."""
 
     def __init__(self, message: str) -> None:
+        """Never back off for a suspended account."""
         super().__init__(message, backoff=False)
 
 
@@ -61,8 +64,8 @@ def parse_retry_after(value: str | None) -> float | None:
     except (TypeError, ValueError):
         return None
     if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
-    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
 def is_secure_api_url(url: str) -> bool:
@@ -100,24 +103,29 @@ def normalize_account(value: str) -> str:
 
 
 # Names of the platform itself on the brand domains: never an account (App\Support\ReservedSubdomains::PLATFORM).
+# Kept on a few long lines: a test of the EzDIS backend reads this exact literal and compares it with its own list.
+# fmt: off
 RESERVED_LABELS = frozenset({
     "www", "api", "apidev", "apiprod", "apidis", "apidistribuidora", "apitest", "apiwhatsapp", "acceso", "ocpp",
     "charger", "gps", "traccar", "signature", "ws", "devices", "iclock", "mqtt", "sensors", "lora", "blog", "dev",
     "testing", "git", "gitea", "bolt", "passbolt", "mail", "smtp", "status", "docs", "static", "cdn", "ia", "iagw",
     "ai", "mcp",
 })
-BRAND_SUBDOMAIN = re.compile(r"^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.(?:ezdis|ezgym)\.net$")
+# fmt: on
+BRAND_SUBDOMAIN = re.compile(
+    r"^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.(?:ezdis|ezgym)\.net$"
+)
 
 
 def brand_site_url(account: str) -> str:
-    """The brand's main site, where the API also answers with the account in the tenant-domain header."""
+    """Return the brand's main site, where the API also answers with the account in the tenant-domain header."""
     if normalize_account(account).endswith("ezgym.net"):
         return "https://www.ezgym.net"
     return "https://www.ezdis.net"
 
 
 def default_api_url(account: str) -> str:
-    """The account's own subdomain (<account>.ezdis.net/api) when it is one of the brand; otherwise the main site."""
+    """Return the account's own subdomain when it is one of the brand, otherwise the main site."""
     account = normalize_account(account)
     match = BRAND_SUBDOMAIN.match(account)
     if match and match.group(1) not in RESERVED_LABELS:
@@ -125,7 +133,7 @@ def default_api_url(account: str) -> str:
     return brand_site_url(account)
 
 
-class _WrongHost(Exception):
+class _WrongHostError(Exception):
     """The account subdomain answered with HTML or 404 (not serving the API yet): retry on the main site."""
 
 
@@ -140,6 +148,7 @@ class EzdisApi:
         api_url: str | None = None,
         language: str | None = None,
     ) -> None:
+        """Prepare the client of one account."""
         self._session = session
         self.account = normalize_account(account)
         self._token = token.strip()
@@ -157,11 +166,12 @@ class EzdisApi:
         """GET /api/integrations/ev-chargers/live (on the account subdomain, once more on the main site if needed)."""
         try:
             return await self._get_live(self._fallback_url is not None)
-        except _WrongHost:
+        except _WrongHostError:
             self.api_url, self._fallback_url = self._fallback_url or self.api_url, None
             return await self._get_live(False)
 
     async def _get_live(self, can_fall_back: bool) -> dict[str, Any]:
+        """One request; with can_fall_back, an HTML or 404 answer means «try the main site»."""
         headers = {
             "Authorization": f"Bearer {self._token}",
             "tenant-domain": self.account,
@@ -186,18 +196,23 @@ class EzdisApi:
                     raise EzdisAccountUnavailableError("HTTP 403")
                 if response.status == 404:
                     if can_fall_back:
-                        raise _WrongHost
+                        raise _WrongHostError
                     raise EzdisAccountError("account not found")
-                if can_fall_back and "html" in response.headers.get("Content-Type", "").lower():
-                    raise _WrongHost
+                if (
+                    can_fall_back
+                    and "html" in response.headers.get("Content-Type", "").lower()
+                ):
+                    raise _WrongHostError
                 if response.status != 200:
                     raise EzdisConnectionError(
                         f"HTTP {response.status}",
-                        retry_after=parse_retry_after(response.headers.get("Retry-After")),
+                        retry_after=parse_retry_after(
+                            response.headers.get("Retry-After")
+                        ),
                     )
                 data = await response.json(content_type=None)
                 etag = response.headers.get("ETag")
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise EzdisConnectionError(str(err) or type(err).__name__) from err
         if not isinstance(data, dict) or not isinstance(data.get("chargers"), list):
             raise EzdisConnectionError("unexpected response")
@@ -206,8 +221,10 @@ class EzdisApi:
 
     @staticmethod
     async def _reason(response: aiohttp.ClientResponse) -> str | None:
+        """Return the «reason» of an error body, if it is JSON."""
         try:
             body = await response.json(content_type=None)
         except (aiohttp.ClientError, ValueError):
             return None
-        return body.get("reason") if isinstance(body, dict) else None
+        reason = body.get("reason") if isinstance(body, dict) else None
+        return reason if isinstance(reason, str) else None

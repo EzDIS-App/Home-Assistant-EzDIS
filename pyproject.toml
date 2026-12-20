@@ -1,0 +1,81 @@
+[project]
+name = "home-assistant-ezdis"
+version = "0.5.0"
+description = "Home Assistant integration for the EV chargers of an EzDIS account (read only)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+
+[tool.ruff]
+target-version = "py313"
+src = ["custom_components", "tests"]
+
+[tool.ruff.lint]
+# The same families of rules as Home Assistant core (pyproject.toml of home-assistant/core).
+select = [
+    "A", "ASYNC", "B", "BLE", "C4", "COM818", "D", "DTZ", "E", "F", "FLY", "FURB", "G", "I", "ICN", "INP", "ISC",
+    "LOG", "N", "PERF", "PGH", "PIE", "PL", "PT", "PTH", "PYI", "RET", "RSE", "RUF", "S", "SIM", "SLF", "SLOT",
+    "T10", "T20", "TC", "TID", "TRY", "UP", "W",
+]
+ignore = [
+    "D202",    # No blank lines allowed after function docstring
+    "D203",    # 1 blank line required before class docstring
+    "D213",    # Multi-line docstring summary should start at the second line
+    "D406",    # Section name should end with a newline
+    "D407",    # Section name underlining
+    "E501",    # Line too long (the formatter takes care of it)
+    "PLR0911", # Too many return statements
+    "PLR0912", # Too many branches
+    "PLR0913", # Too many arguments
+    "PLR0915", # Too many statements
+    "PLR2004", # Magic value used in comparison
+    "TRY003",  # Long messages outside the exception class
+    "ISC001",  # Conflicts with the formatter
+    "COM812",  # Conflicts with the formatter
+    "TC001",   # Home Assistant keeps typing imports at runtime (its helpers inspect annotations)
+    "TC002",
+    "TC003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "S101", "S105", "S106", "SLF001", "PLC0415"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components.ezdis"]
+known-third-party = ["homeassistant", "pytest_homeassistant_custom_component"]
+combine-as-imports = true
+split-on-trailing-comma = false
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false
+mark-parentheses = false
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-self", "truthy-iterable"]
+packages = ["custom_components.ezdis"]
+
+[[tool.mypy.overrides]]
+# Home Assistant re-exports names from its packages (for example BinarySensorDeviceClass) without __all__.
+module = "homeassistant.*"
+implicit_reexport = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider"
+
+[tool.coverage.run]
+source = ["custom_components/ezdis"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 95
+exclude_also = ["if TYPE_CHECKING:", "except ImportError:"]

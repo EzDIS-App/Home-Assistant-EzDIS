@@ -28,6 +28,26 @@
         "data": {
           "token": "Read-only token"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure {account}",
+        "description": "Change the token or the server of this account. The account address cannot change: to use another account, add the integration again.",
+        "data": {
+          "token": "Read-only token"
+        },
+        "data_description": {
+          "token": "Leave it empty to keep the current token."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced: own server",
+            "description": "Only for a test server. Leave it empty to use the EzDIS servers.",
+            "data": {
+              "api_url": "API URL",
+              "allow_insecure_http": "Accept unencrypted http"
+            }
+          }
+        }
       }
     },
     "error": {
@@ -39,7 +59,8 @@
     },
     "abort": {
       "already_configured": "This account is already set up.",
-      "reauth_successful": "Token updated."
+      "reauth_successful": "Token updated.",
+      "reconfigure_successful": "The account was updated."
     }
   },
   "options": {
@@ -162,6 +183,20 @@
       "month_collected_net": {
         "name": "Collected this month (net)"
       }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "The token of {account} was revoked or its user can no longer view the chargers."
+    },
+    "cannot_connect": {
+      "message": "Could not read the chargers: {error}"
+    },
+    "account_not_found": {
+      "message": "The account {account} does not exist."
+    },
+    "account_unavailable": {
+      "message": "The account {account} is suspended or not available right now."
     }
   }
 }

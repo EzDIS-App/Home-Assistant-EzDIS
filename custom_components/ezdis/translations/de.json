@@ -28,6 +28,26 @@
         "data": {
           "token": "Nur-Lese-Token"
         }
+      },
+      "reconfigure": {
+        "title": "{account} neu konfigurieren",
+        "description": "Ändere den Token oder den Server dieses Kontos. Die Kontoadresse lässt sich nicht ändern: Für ein anderes Konto füge die Integration erneut hinzu.",
+        "data": {
+          "token": "Nur-Lese-Token"
+        },
+        "data_description": {
+          "token": "Leer lassen, um den aktuellen Token zu behalten."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert: eigener Server",
+            "description": "Nur für einen Testserver. Leer lassen, um die Server von EzDIS zu verwenden.",
+            "data": {
+              "api_url": "API-URL",
+              "allow_insecure_http": "Unverschlüsseltes http akzeptieren"
+            }
+          }
+        }
       }
     },
     "error": {
@@ -39,7 +59,8 @@
     },
     "abort": {
       "already_configured": "Dieses Konto ist bereits eingerichtet.",
-      "reauth_successful": "Token aktualisiert."
+      "reauth_successful": "Token aktualisiert.",
+      "reconfigure_successful": "Das Konto wurde aktualisiert."
     }
   },
   "options": {
@@ -162,6 +183,20 @@
       "month_collected_net": {
         "name": "Davon kassiert (netto)"
       }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Der Token von {account} wurde widerrufen oder sein Benutzer darf die Ladestationen nicht mehr sehen."
+    },
+    "cannot_connect": {
+      "message": "Die Ladestationen konnten nicht gelesen werden: {error}"
+    },
+    "account_not_found": {
+      "message": "Das Konto {account} existiert nicht."
+    },
+    "account_unavailable": {
+      "message": "Das Konto {account} ist gesperrt oder gerade nicht verfügbar."
     }
   }
 }

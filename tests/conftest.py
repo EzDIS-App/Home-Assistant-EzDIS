@@ -59,7 +59,12 @@ LIVE: dict[str, Any] = {
                         "billable": False,
                         "powerKw": 10.8,
                         "soc": None,
-                        "holder": {"type": "client", "name": "Anna Stahl", "vehicle": "Tesla Model 3 B-AS 123", "display": "Anna Stahl"},
+                        "holder": {
+                            "type": "client",
+                            "name": "Anna Stahl",
+                            "vehicle": "Tesla Model 3 B-AS 123",
+                            "display": "Anna Stahl",
+                        },
                     },
                 }
             ],
@@ -71,7 +76,7 @@ LIVE: dict[str, Any] = {
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Load custom_components/ezdis."""
-    yield
+    return
 
 
 @pytest.fixture
@@ -89,4 +94,6 @@ def entry_data() -> dict[str, str]:
 def mock_entry(entry_data):
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-    return MockConfigEntry(domain=DOMAIN, unique_id=ACCOUNT, title=ACCOUNT, data=entry_data)
+    return MockConfigEntry(
+        domain=DOMAIN, unique_id=ACCOUNT, title=ACCOUNT, data=entry_data
+    )

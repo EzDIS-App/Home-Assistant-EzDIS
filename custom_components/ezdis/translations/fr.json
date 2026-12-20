@@ -28,6 +28,26 @@
         "data": {
           "token": "Jeton en lecture seule"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer {account}",
+        "description": "Modifiez le jeton ou le serveur de ce compte. L’adresse du compte ne peut pas changer : pour utiliser un autre compte, ajoutez à nouveau l’intégration.",
+        "data": {
+          "token": "Jeton en lecture seule"
+        },
+        "data_description": {
+          "token": "Laissez vide pour garder le jeton actuel."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avancé : serveur propre",
+            "description": "Uniquement pour un serveur de test. Laissez vide pour utiliser les serveurs d’EzDIS.",
+            "data": {
+              "api_url": "URL de l’API",
+              "allow_insecure_http": "Accepter http non chiffré"
+            }
+          }
+        }
       }
     },
     "error": {
@@ -39,7 +59,8 @@
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré.",
-      "reauth_successful": "Jeton mis à jour."
+      "reauth_successful": "Jeton mis à jour.",
+      "reconfigure_successful": "Le compte a été mis à jour."
     }
   },
   "options": {
@@ -162,6 +183,20 @@
       "month_collected_net": {
         "name": "Déjà encaissé (HT)"
       }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Le jeton de {account} a été révoqué ou son utilisateur ne peut plus voir les bornes."
+    },
+    "cannot_connect": {
+      "message": "Impossible de lire les bornes : {error}"
+    },
+    "account_not_found": {
+      "message": "Le compte {account} n’existe pas."
+    },
+    "account_unavailable": {
+      "message": "Le compte {account} est suspendu ou indisponible pour le moment."
     }
   }
 }

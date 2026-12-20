@@ -1,1 +1,2 @@
-pytest-homeassistant-custom-component
+# Pinned: Dependabot opens a pull request when a new version comes out (it follows Home Assistant releases).
+pytest-homeassistant-custom-component==0.13.375

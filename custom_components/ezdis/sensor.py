@@ -1,5 +1,7 @@
-"""Sensors: charger status, energy and money of the month, and per connector status, charge kWh, cost, power and who is
-charging."""
+"""Sensors of the chargers and of their connectors.
+
+Per charger: status, energy and money of the month. Per connector: status, charge kWh, cost, power and who is charging.
+"""
 
 from __future__ import annotations
 
@@ -51,6 +53,11 @@ def _money(charger: dict[str, Any], key: str) -> float | None:
     return float(value) if isinstance(value, (int, float)) else None
 
 
+def _money_of(key: str) -> Callable[[dict[str, Any]], float | None]:
+    """Read one amount of the «money» block of the charger."""
+    return lambda charger: _money(charger, key)
+
+
 # Money of the month (charges that started this month in the account's time zone, in the account's currency): what they
 # cost and how much of it was already collected, with and without VAT. `total` with last_reset at the start of the month:
 # it starts again at 0 every month and may go down (a refund, a corrected charge), so never `total_increasing`.
@@ -67,7 +74,9 @@ CHARGER_SENSORS: tuple[ChargerSensorDescription, ...] = (
         key="status",
         device_class=SensorDeviceClass.ENUM,
         options=CHARGER_STATUSES,
-        value=lambda c: c.get("status") if c.get("status") in CHARGER_STATUSES else None,
+        value=lambda c: (
+            c.get("status") if c.get("status") in CHARGER_STATUSES else None
+        ),
     ),
     # Sum of every charge of the charger: always grows and never changes source. This is the one for the Energy dashboard.
     ChargerSensorDescription(
@@ -103,7 +112,7 @@ CHARGER_SENSORS: tuple[ChargerSensorDescription, ...] = (
             device_class=SensorDeviceClass.MONETARY,
             state_class=SensorStateClass.TOTAL,
             suggested_display_precision=2,
-            value=lambda c, field=field: _money(c, field),
+            value=_money_of(field),
         )
         for key, field in MONEY_KEYS.items()
     ),
@@ -114,7 +123,11 @@ CONNECTOR_SENSORS: tuple[ConnectorSensorDescription, ...] = (
         key="connector_status",
         device_class=SensorDeviceClass.ENUM,
         options=CONNECTOR_STATUSES,
-        value=lambda conn, s, c: conn.get("status") if conn.get("status") in CONNECTOR_STATUSES else "unknown",
+        value=lambda conn, s, c: (
+            conn.get("status")
+            if conn.get("status") in CONNECTOR_STATUSES
+            else "unknown"
+        ),
     ),
     ConnectorSensorDescription(
         key="session_energy",
@@ -128,7 +141,11 @@ CONNECTOR_SENSORS: tuple[ConnectorSensorDescription, ...] = (
         key="session_cost",
         device_class=SensorDeviceClass.MONETARY,
         suggested_display_precision=2,
-        value=lambda conn, s, c: float(s["cost"]) if s and s.get("cost") is not None else (None if s else 0.0),
+        value=lambda conn, s, c: (
+            float(s["cost"])
+            if s and s.get("cost") is not None
+            else (None if s else 0.0)
+        ),
     ),
     ConnectorSensorDescription(
         key="power",
@@ -136,11 +153,17 @@ CONNECTOR_SENSORS: tuple[ConnectorSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.KILO_WATT,
         suggested_display_precision=2,
-        value=lambda conn, s, c: float(s["powerKw"]) if s and s.get("powerKw") is not None else (None if s else 0.0),
+        value=lambda conn, s, c: (
+            float(s["powerKw"])
+            if s and s.get("powerKw") is not None
+            else (None if s else 0.0)
+        ),
     ),
     ConnectorSensorDescription(
         key="charging_by",
-        value=lambda conn, s, c: ((s.get("holder") or {}).get("display") or NOBODY) if s else NOBODY,
+        value=lambda conn, s, c: (
+            ((s.get("holder") or {}).get("display") or NOBODY) if s else NOBODY
+        ),
     ),
 )
 
@@ -157,16 +180,22 @@ async def async_setup_entry(
     @callback
     def add_new() -> None:
         entities: list[SensorEntity] = []
-        for charger_id, charger in (coordinator.data.chargers if coordinator.data else {}).items():
+        for charger_id, charger in (
+            coordinator.data.chargers if coordinator.data else {}
+        ).items():
             if (charger_id, None) not in known:
                 known.add((charger_id, None))
-                entities.extend(ChargerSensor(coordinator, charger_id, d) for d in CHARGER_SENSORS)
+                entities.extend(
+                    ChargerSensor(coordinator, charger_id, d) for d in CHARGER_SENSORS
+                )
             ids = connector_ids(charger)
             for connector_id in ids:
                 if (charger_id, connector_id) not in known:
                     known.add((charger_id, connector_id))
                     entities.extend(
-                        ConnectorSensor(coordinator, charger_id, connector_id, len(ids) > 1, d)
+                        ConnectorSensor(
+                            coordinator, charger_id, connector_id, len(ids) > 1, d
+                        )
                         for d in CONNECTOR_SENSORS
                     )
         if entities:
@@ -186,8 +215,12 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
     entity_description: ChargerSensorDescription
 
     def __init__(
-        self, coordinator: EzdisCoordinator, charger_id: int, description: ChargerSensorDescription
+        self,
+        coordinator: EzdisCoordinator,
+        charger_id: int,
+        description: ChargerSensorDescription,
     ) -> None:
+        """Initialize the sensor of the charger."""
         super().__init__(coordinator, charger_id, description.key)
         self.entity_description = description
         self._last: float | None = None
@@ -199,9 +232,12 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
         key = self.entity_description.key
         if key in ("total_energy", "month_energy"):
             restored = await self.async_get_last_sensor_data()
+            native = restored.native_value if restored else None
             try:
-                self._last = float(restored.native_value) if restored and restored.native_value is not None else None
-            except (TypeError, ValueError):
+                self._last = (
+                    float(native) if isinstance(native, (int, float, str)) else None
+                )
+            except ValueError:
                 self._last = None
             if key == "month_energy":
                 last_state = await self.async_get_last_state()
@@ -211,6 +247,7 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
 
     @property
     def native_value(self) -> Any:
+        """Return the state of the sensor."""
         charger = self.charger
         if charger is None:
             return None
@@ -221,7 +258,9 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
         # Both feed statistics as total_increasing: a corrected charge can lower them a little for a while. Keep them
         # from going back (less than 10 % is never a reset). The month starts again at 0 only when the month changes in
         # the account's time zone.
-        month = (self.coordinator.data.account if self.coordinator.data else {}).get("month")
+        month = (self.coordinator.data.account if self.coordinator.data else {}).get(
+            "month"
+        )
         if key == "month_energy" and month != self._last_month:
             self._last_month = month
             self._last = value
@@ -233,6 +272,7 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
 
     @property
     def native_unit_of_measurement(self) -> str | None:
+        """Return the unit (the currency for the money sensors)."""
         if self.entity_description.key not in MONEY_KEYS:
             return self.entity_description.native_unit_of_measurement
         # The account's currency (charges in another one are converted by the server).
@@ -244,29 +284,43 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
     @property
     def last_reset(self) -> datetime | None:
         """Midnight of the 1st of the month in the account's time zone: the money totals start again from there."""
-        if self.entity_description.key not in MONEY_KEYS or self.coordinator.data is None:
+        if (
+            self.entity_description.key not in MONEY_KEYS
+            or self.coordinator.data is None
+        ):
             return None
         account = self.coordinator.data.account
         try:
-            year, month = (int(part) for part in str(account.get("month")).split("-", 1))
-            zone = dt_util.get_time_zone(str(account.get("timezone") or "")) or dt_util.UTC
+            year, month = (
+                int(part) for part in str(account.get("month")).split("-", 1)
+            )
+            zone = (
+                dt_util.get_time_zone(str(account.get("timezone") or "")) or dt_util.UTC
+            )
             return datetime(year, month, 1, tzinfo=zone)
         except (TypeError, ValueError):
             return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the extra attributes of the state."""
         charger = self.charger or {}
         key = self.entity_description.key
         if key == "status":
-            return {"online": charger.get("online"), "last_seen": charger.get("lastSeenAt")}
+            return {
+                "online": charger.get("online"),
+                "last_seen": charger.get("lastSeenAt"),
+            }
         account = self.coordinator.data.account if self.coordinator.data else {}
         if key == "month_energy":
             return {"month": account.get("month"), "time_zone": account.get("timezone")}
         if key in MONEY_KEYS:
             money = charger.get("money") or {}
             # Charges in a currency without an exchange rate are left out (never added as if 1:1): listed here.
-            return {"month": account.get("month"), "left_out_currencies": money.get("unconvertedCurrencies") or []}
+            return {
+                "month": account.get("month"),
+                "left_out_currencies": money.get("unconvertedCurrencies") or [],
+            }
         return None
 
 
@@ -283,12 +337,14 @@ class ConnectorSensor(EzdisChargerEntity, SensorEntity):
         multi: bool,
         description: ConnectorSensorDescription,
     ) -> None:
+        """Initialize the sensor of one connector."""
         super().__init__(coordinator, charger_id, description.key, connector_id, multi)
         self.entity_description = description
         self._currency: str | None = None
 
     @property
     def native_value(self) -> Any:
+        """Return the state of the sensor."""
         connector = self.connector
         if connector is None or self.charger is None:
             return None
@@ -296,21 +352,29 @@ class ConnectorSensor(EzdisChargerEntity, SensorEntity):
 
     @property
     def native_unit_of_measurement(self) -> str | None:
+        """Return the unit (the currency for the money sensors)."""
         if self.entity_description.key != "session_cost":
             return self.entity_description.native_unit_of_measurement
         # The currency of the charge in progress; between charges, the charger's.
-        currency = (self.session or {}).get("currency") or (self.charger or {}).get("currency")
+        currency = (self.session or {}).get("currency") or (self.charger or {}).get(
+            "currency"
+        )
         if currency:
             self._currency = str(currency).upper()
         return self._currency
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the extra attributes of the state."""
         session = self.session
         key = self.entity_description.key
         if key == "charging_by" and session:
             holder = session.get("holder") or {}
-            return {"type": holder.get("type"), "name": holder.get("name"), "vehicle": holder.get("vehicle")}
+            return {
+                "type": holder.get("type"),
+                "name": holder.get("name"),
+                "vehicle": holder.get("vehicle"),
+            }
         if key == "session_cost" and session:
             return {"billable": session.get("billable"), "provisional": True}
         if key == "session_energy" and session:

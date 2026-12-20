@@ -7,7 +7,7 @@ from typing import Final
 DOMAIN: Final = "ezdis"
 
 CONF_ACCOUNT: Final = "account"
-CONF_TOKEN: Final = "token"
+CONF_TOKEN: Final = "token"  # noqa: S105 (the name of a field, not a secret)
 CONF_API_URL: Final = "api_url"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_ADAPTIVE: Final = "adaptive_interval"

@@ -24,6 +24,7 @@ class EzdisChargerEntity(CoordinatorEntity[EzdisCoordinator]):
         connector_id: int | None = None,
         multi: bool = False,
     ) -> None:
+        """Initialize the unique id, the name and the device of the charger."""
         super().__init__(coordinator)
         self.charger_id = charger_id
         self.connector_id = connector_id
@@ -31,7 +32,9 @@ class EzdisChargerEntity(CoordinatorEntity[EzdisCoordinator]):
         suffix = f"_{connector_id}" if connector_id is not None else ""
         self._attr_unique_id = f"{account}_{charger_id}{suffix}_{key}"
         # One connector: «Plugged in»; several: «Connector 2 plugged in».
-        self._attr_translation_key = f"{key}_connector" if connector_id is not None and multi else key
+        self._attr_translation_key = (
+            f"{key}_connector" if connector_id is not None and multi else key
+        )
         if connector_id is not None and multi:
             self._attr_translation_placeholders = {"connector": str(connector_id)}
         charger = self.charger or {}
@@ -47,30 +50,30 @@ class EzdisChargerEntity(CoordinatorEntity[EzdisCoordinator]):
 
     @property
     def charger(self) -> dict[str, Any] | None:
-        """This charger in the last poll."""
-        if self.coordinator.data is None:
-            return None
+        """Return this charger in the last poll."""
         return self.coordinator.data.chargers.get(self.charger_id)
 
     @property
     def connector(self) -> dict[str, Any] | None:
-        """This connector in the last poll."""
+        """Return this connector in the last poll."""
         charger = self.charger
         if charger is None or self.connector_id is None:
             return None
-        for connector in charger.get("connectors") or []:
+        connectors: list[dict[str, Any]] = charger.get("connectors") or []
+        for connector in connectors:
             if int(connector.get("connectorId", 0)) == self.connector_id:
                 return connector
         return None
 
     @property
     def session(self) -> dict[str, Any] | None:
-        """The charge in progress on this connector, if any."""
+        """Return the charge in progress on this connector, if any."""
         connector = self.connector
         return (connector or {}).get("session") or None
 
     @property
     def available(self) -> bool:
+        """Return true while the charger (and the connector) comes in the answer."""
         if not super().available or self.charger is None:
             return False
         return self.connector_id is None or self.connector is not None
@@ -78,4 +81,8 @@ class EzdisChargerEntity(CoordinatorEntity[EzdisCoordinator]):
 
 def connector_ids(charger: dict[str, Any]) -> list[int]:
     """Connector ids of a charger in the poll."""
-    return [int(c["connectorId"]) for c in charger.get("connectors") or [] if "connectorId" in c]
+    return [
+        int(c["connectorId"])
+        for c in charger.get("connectors") or []
+        if "connectorId" in c
+    ]
