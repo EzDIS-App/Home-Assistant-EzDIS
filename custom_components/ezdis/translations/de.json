@@ -178,10 +178,25 @@
         "name": "Kosten diesen Monat (netto)"
       },
       "month_collected": {
-        "name": "Davon kassiert"
+        "name": "Davon kassiert diesen Monat"
       },
       "month_collected_net": {
-        "name": "Davon kassiert (netto)"
+        "name": "Davon kassiert diesen Monat (netto)"
+      },
+      "last_month_energy": {
+        "name": "Energie letzten Monat"
+      },
+      "last_month_cost": {
+        "name": "Kosten letzten Monat"
+      },
+      "last_month_cost_net": {
+        "name": "Kosten letzten Monat (netto)"
+      },
+      "last_month_collected": {
+        "name": "Davon kassiert letzten Monat"
+      },
+      "last_month_collected_net": {
+        "name": "Davon kassiert letzten Monat (netto)"
       }
     }
   },

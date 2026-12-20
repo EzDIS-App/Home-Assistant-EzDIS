@@ -178,10 +178,25 @@
         "name": "Koszt w tym miesiącu (netto)"
       },
       "month_collected": {
-        "name": "Już pobrano"
+        "name": "Już pobrano w tym miesiącu"
       },
       "month_collected_net": {
-        "name": "Już pobrano (netto)"
+        "name": "Już pobrano w tym miesiącu (netto)"
+      },
+      "last_month_energy": {
+        "name": "Energia w zeszłym miesiącu"
+      },
+      "last_month_cost": {
+        "name": "Koszt w zeszłym miesiącu"
+      },
+      "last_month_cost_net": {
+        "name": "Koszt w zeszłym miesiącu (netto)"
+      },
+      "last_month_collected": {
+        "name": "Już pobrano za zeszły miesiąc"
+      },
+      "last_month_collected_net": {
+        "name": "Już pobrano za zeszły miesiąc (netto)"
       }
     }
   },

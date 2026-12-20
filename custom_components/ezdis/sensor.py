@@ -1,6 +1,6 @@
 """Sensors of the chargers and of their connectors.
 
-Per charger: status, energy and money of the month. Per connector: status, charge kWh, cost, power and who is charging.
+Per charger: status, energy and money of this month and of last month. Per connector: status, charge kWh, cost, power and who is charging.
 """
 
 from __future__ import annotations
@@ -58,6 +58,26 @@ def _money_of(key: str) -> Callable[[dict[str, Any]], float | None]:
     return lambda charger: _money(charger, key)
 
 
+def _last_month(charger: dict[str, Any], key: str) -> float | None:
+    value = (charger.get("lastMonth") or {}).get(key)
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _last_month_of(key: str) -> Callable[[dict[str, Any]], float | None]:
+    """Read one value of the «lastMonth» block of the charger."""
+    return lambda charger: _last_month(charger, key)
+
+
+def _month_start(month: Any, timezone: Any) -> datetime | None:
+    """Midnight of the 1st of a «YYYY-MM» month in the account's time zone."""
+    try:
+        year, number = (int(part) for part in str(month).split("-", 1))
+        zone = dt_util.get_time_zone(str(timezone or "")) or dt_util.UTC
+        return datetime(year, number, 1, tzinfo=zone)
+    except (TypeError, ValueError):
+        return None
+
+
 # Money of the month (charges that started this month in the account's time zone, in the account's currency): what they
 # cost and how much of it was already collected, with and without VAT. `total` with last_reset at the start of the month:
 # it starts again at 0 every month and may go down (a refund, a corrected charge), so never `total_increasing`.
@@ -68,6 +88,40 @@ MONEY_KEYS: dict[str, str] = {
     "month_collected_net": "monthCollectedNet",
 }
 
+
+# Last calendar month in the account's time zone (the German THG quota is declared early in the month with the kWh of
+# the month before): the same kWh and money as this month's entities, with the same rules. `total` with last_reset at
+# the 1st of that month, never `total_increasing`: it changes to a new month every month. Servers older than 0.6.0 do
+# not send «lastMonth»: these entities are only created once the server sends it.
+LAST_MONTH_MONEY_KEYS: dict[str, str] = {
+    "last_month_cost": "cost",
+    "last_month_cost_net": "costNet",
+    "last_month_collected": "collected",
+    "last_month_collected_net": "collectedNet",
+}
+
+LAST_MONTH_SENSORS: tuple[ChargerSensorDescription, ...] = (
+    ChargerSensorDescription(
+        key="last_month_energy",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value=_last_month_of("energyKwh"),
+    ),
+    *(
+        ChargerSensorDescription(
+            key=key,
+            device_class=SensorDeviceClass.MONETARY,
+            state_class=SensorStateClass.TOTAL,
+            suggested_display_precision=2,
+            value=_last_month_of(field),
+        )
+        for key, field in LAST_MONTH_MONEY_KEYS.items()
+    ),
+)
+
+LAST_MONTH_KEYS = frozenset(d.key for d in LAST_MONTH_SENSORS)
 
 CHARGER_SENSORS: tuple[ChargerSensorDescription, ...] = (
     ChargerSensorDescription(
@@ -176,6 +230,7 @@ async def async_setup_entry(
     """Add the sensors of every charger, and of new chargers or connectors as they appear."""
     coordinator = entry.runtime_data
     known: set[tuple[int, int | None]] = set()
+    known_last_month: set[int] = set()
 
     @callback
     def add_new() -> None:
@@ -187,6 +242,14 @@ async def async_setup_entry(
                 known.add((charger_id, None))
                 entities.extend(
                     ChargerSensor(coordinator, charger_id, d) for d in CHARGER_SENSORS
+                )
+            if charger_id not in known_last_month and isinstance(
+                charger.get("lastMonth"), dict
+            ):
+                known_last_month.add(charger_id)
+                entities.extend(
+                    ChargerSensor(coordinator, charger_id, d)
+                    for d in LAST_MONTH_SENSORS
                 )
             ids = connector_ids(charger)
             for connector_id in ids:
@@ -271,35 +334,47 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
         return value
 
     @property
+    def available(self) -> bool:
+        """Last month's entities are unavailable while the server does not send it (a server older than 0.6.0)."""
+        if not super().available:
+            return False
+        return self.entity_description.key not in LAST_MONTH_KEYS or isinstance(
+            (self.charger or {}).get("lastMonth"), dict
+        )
+
+    @property
     def native_unit_of_measurement(self) -> str | None:
         """Return the unit (the currency for the money sensors)."""
-        if self.entity_description.key not in MONEY_KEYS:
+        key = self.entity_description.key
+        if key in MONEY_KEYS:
+            block = "money"
+        elif key in LAST_MONTH_MONEY_KEYS:
+            block = "lastMonth"
+        else:
             return self.entity_description.native_unit_of_measurement
         # The account's currency (charges in another one are converted by the server).
-        currency = ((self.charger or {}).get("money") or {}).get("currency")
+        currency = ((self.charger or {}).get(block) or {}).get("currency")
         if currency:
             self._currency = str(currency).upper()
         return self._currency
 
     @property
     def last_reset(self) -> datetime | None:
-        """Midnight of the 1st of the month in the account's time zone: the money totals start again from there."""
-        if (
-            self.entity_description.key not in MONEY_KEYS
-            or self.coordinator.data is None
-        ):
+        """Midnight of the 1st of the month in the account's time zone: the monthly totals start again from there."""
+        key = self.entity_description.key
+        if key not in MONEY_KEYS and key not in LAST_MONTH_KEYS:
             return None
-        account = self.coordinator.data.account
-        try:
-            year, month = (
-                int(part) for part in str(account.get("month")).split("-", 1)
-            )
-            zone = (
-                dt_util.get_time_zone(str(account.get("timezone") or "")) or dt_util.UTC
-            )
-            return datetime(year, month, 1, tzinfo=zone)
-        except (TypeError, ValueError):
+        # Before the first poll (or after a failed one) there is no data yet.
+        data = self.coordinator.data
+        if not data:
             return None
+        account = data.account
+        if key in MONEY_KEYS:
+            return _month_start(account.get("month"), account.get("timezone"))
+        if key in LAST_MONTH_KEYS:
+            month = ((self.charger or {}).get("lastMonth") or {}).get("month")
+            return _month_start(month, account.get("timezone"))
+        return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -320,6 +395,17 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
             return {
                 "month": account.get("month"),
                 "left_out_currencies": money.get("unconvertedCurrencies") or [],
+            }
+        if key in LAST_MONTH_KEYS:
+            last_month = charger.get("lastMonth") or {}
+            if key == "last_month_energy":
+                return {
+                    "month": last_month.get("month"),
+                    "time_zone": account.get("timezone"),
+                }
+            return {
+                "month": last_month.get("month"),
+                "left_out_currencies": last_month.get("unconvertedCurrencies") or [],
             }
         return None
 

@@ -178,10 +178,25 @@
         "name": "Coût ce mois-ci (HT)"
       },
       "month_collected": {
-        "name": "Déjà encaissé"
+        "name": "Déjà encaissé ce mois-ci"
       },
       "month_collected_net": {
-        "name": "Déjà encaissé (HT)"
+        "name": "Déjà encaissé ce mois-ci (HT)"
+      },
+      "last_month_energy": {
+        "name": "Énergie du mois dernier"
+      },
+      "last_month_cost": {
+        "name": "Coût du mois dernier"
+      },
+      "last_month_cost_net": {
+        "name": "Coût du mois dernier (HT)"
+      },
+      "last_month_collected": {
+        "name": "Déjà encaissé du mois dernier"
+      },
+      "last_month_collected_net": {
+        "name": "Déjà encaissé du mois dernier (HT)"
       }
     }
   },

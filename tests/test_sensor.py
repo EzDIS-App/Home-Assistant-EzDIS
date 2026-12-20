@@ -491,6 +491,113 @@ async def test_the_money_of_the_month_with_and_without_vat(
     assert state(hass, "sensor", "7_month_collected").state == STATE_UNKNOWN
 
 
+async def test_last_month_energy_and_money_for_the_thg_quota(
+    hass: HomeAssistant, aioclient_mock, mock_entry, live
+) -> None:
+    await setup(hass, aioclient_mock, mock_entry, live)
+    energy = state(hass, "sensor", "7_last_month_energy")
+    # `total`, not `total_increasing`: it moves to a new month every month (last_reset at the 1st of that month).
+    assert (
+        energy.state,
+        energy.attributes["unit_of_measurement"],
+        energy.attributes["device_class"],
+        energy.attributes["state_class"],
+        energy.attributes["last_reset"],
+        energy.attributes["month"],
+        energy.attributes["time_zone"],
+    ) == (
+        "182.4",
+        "kWh",
+        "energy",
+        "total",
+        "2026-11-01T00:00:00+01:00",
+        "2026-11",
+        "Europe/Berlin",
+    )
+    assert energy.name == "Garage KEBA Energy last month"
+    values = {
+        key: state(hass, "sensor", f"7_{key}").state
+        for key in (
+            "last_month_cost",
+            "last_month_cost_net",
+            "last_month_collected",
+            "last_month_collected_net",
+        )
+    }
+    assert values == {
+        "last_month_cost": "61.0",
+        "last_month_cost_net": "51.26",
+        "last_month_collected": "48.8",
+        "last_month_collected_net": "41.01",
+    }
+    cost = state(hass, "sensor", "7_last_month_cost")
+    assert (
+        cost.attributes["unit_of_measurement"],
+        cost.attributes["device_class"],
+        cost.attributes["state_class"],
+        cost.attributes["last_reset"],
+        cost.attributes["month"],
+        cost.attributes["left_out_currencies"],
+    ) == ("EUR", "monetary", "total", "2026-11-01T00:00:00+01:00", "2026-11", [])
+    assert cost.name == "Garage KEBA Cost last month"
+
+    # A new month: December becomes last month, with its own values and last_reset.
+    live["account"].update(month="2027-01", lastMonth="2026-12")
+    live["chargers"][0]["lastMonth"].update(
+        month="2026-12", energyKwh=10.75, cost=42.5, unconvertedCurrencies=["USD"]
+    )
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    energy = state(hass, "sensor", "7_last_month_energy")
+    cost = state(hass, "sensor", "7_last_month_cost")
+    assert (
+        energy.state,
+        energy.attributes["last_reset"],
+        cost.state,
+        cost.attributes["left_out_currencies"],
+    ) == ("10.75", "2026-12-01T00:00:00+01:00", "42.5", ["USD"])
+
+    # A month the integration cannot read: no last_reset rather than a wrong one.
+    live["chargers"][0]["lastMonth"]["month"] = "soon"
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert "last_reset" not in state(hass, "sensor", "7_last_month_energy").attributes
+
+
+async def test_last_month_waits_for_a_server_that_sends_it(
+    hass: HomeAssistant, aioclient_mock, mock_entry, live
+) -> None:
+    # A server older than 0.6.0: no «lastMonth», no last month entities and nothing else breaks.
+    del live["chargers"][0]["lastMonth"]
+    del live["account"]["lastMonth"]
+    await setup(hass, aioclient_mock, mock_entry, live)
+    registry = er.async_get(hass)
+    assert (
+        registry.async_get_entity_id("sensor", DOMAIN, f"{ACCOUNT}_7_last_month_energy")
+        is None
+    )
+    assert state(hass, "sensor", "7_month_energy").state == "10.75"
+
+    # The server is updated: they appear without a restart.
+    live["chargers"][0]["lastMonth"] = {
+        "month": "2026-11",
+        "energyKwh": 182.4,
+        "currency": "EUR",
+        "cost": 61.0,
+        "costNet": 51.26,
+        "collected": 48.8,
+        "collectedNet": 41.01,
+        "unconvertedCurrencies": [],
+    }
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert state(hass, "sensor", "7_last_month_energy").state == "182.4"
+    assert state(hass, "sensor", "7_last_month_collected_net").state == "41.01"
+
+    # Back to an old server: unavailable, not a wrong 0.
+    del live["chargers"][0]["lastMonth"]
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert state(hass, "sensor", "7_last_month_energy").state == STATE_UNAVAILABLE
+    assert state(hass, "sensor", "7_last_month_cost").state == STATE_UNAVAILABLE
+
+
 async def test_an_idle_interval_of_its_own(
     hass: HomeAssistant, aioclient_mock, mock_entry, live
 ) -> None:

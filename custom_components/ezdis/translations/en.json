@@ -182,6 +182,21 @@
       },
       "month_collected_net": {
         "name": "Collected this month (net)"
+      },
+      "last_month_energy": {
+        "name": "Energy last month"
+      },
+      "last_month_cost": {
+        "name": "Cost last month"
+      },
+      "last_month_cost_net": {
+        "name": "Cost last month (net)"
+      },
+      "last_month_collected": {
+        "name": "Collected last month"
+      },
+      "last_month_collected_net": {
+        "name": "Collected last month (net)"
       }
     }
   },

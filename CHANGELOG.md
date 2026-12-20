@@ -3,6 +3,25 @@
 Versions follow [semantic versioning](https://semver.org/). The tag of each release is the `version` of
 `custom_components/ezdis/manifest.json`.
 
+## 0.6.0
+
+Needs the EzDIS server of 2026-12-20 or later. With an older one the new entities are simply not created (they appear
+by themselves once the server sends the data).
+
+### Added
+
+- **Energy last month** per charger (kWh, `total` with `last_reset` at the 1st of that month, attribute `month`): the
+  previous calendar month in the account's time zone, for the German THG quota, which is declared early in the month.
+  A charge that crosses the change of month counts in the month it started, as in «Energy this month».
+- **Cost last month**, **Cost last month (net)**, **Collected last month** and **Collected last month (net)**: the money
+  of the previous month with the same rules as this month's entities.
+
+### Changed
+
+- In German, Spanish, French, Polish and Portuguese the «collected» entities of the current month now name the month
+  (for example «Davon kassiert diesen Monat»), like those of last month. Only the display name changes: entity ids,
+  history and automations stay the same.
+
 ## 0.5.0
 
 ### Added

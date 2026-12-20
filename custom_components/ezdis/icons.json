@@ -104,6 +104,21 @@
       },
       "month_collected_net": {
         "default": "mdi:cash-check"
+      },
+      "last_month_energy": {
+        "default": "mdi:lightning-bolt"
+      },
+      "last_month_cost": {
+        "default": "mdi:cash-multiple"
+      },
+      "last_month_cost_net": {
+        "default": "mdi:cash-multiple"
+      },
+      "last_month_collected": {
+        "default": "mdi:cash-check"
+      },
+      "last_month_collected_net": {
+        "default": "mdi:cash-check"
       }
     }
   }

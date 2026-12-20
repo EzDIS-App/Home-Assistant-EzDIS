@@ -178,10 +178,25 @@
         "name": "Costo este mes (neto)"
       },
       "month_collected": {
-        "name": "Ya cobrado"
+        "name": "Ya cobrado este mes"
       },
       "month_collected_net": {
-        "name": "Ya cobrado (neto)"
+        "name": "Ya cobrado este mes (neto)"
+      },
+      "last_month_energy": {
+        "name": "Energía del mes pasado"
+      },
+      "last_month_cost": {
+        "name": "Costo del mes pasado"
+      },
+      "last_month_cost_net": {
+        "name": "Costo del mes pasado (neto)"
+      },
+      "last_month_collected": {
+        "name": "Ya cobrado del mes pasado"
+      },
+      "last_month_collected_net": {
+        "name": "Ya cobrado del mes pasado (neto)"
       }
     }
   },

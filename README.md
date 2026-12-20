@@ -21,11 +21,13 @@ One device per charger, with:
 | Status | sensor (enum) | available, charging, paused, fault, offline… |
 | Total energy | sensor, kWh, `total_increasing` | Sum of every charge of the charger. Always grows. Use it in the Energy dashboard. |
 | Energy this month | sensor, kWh | Current month in the account's time zone (for the German THG quota). |
+| Energy last month | sensor, kWh, `total` | The previous calendar month in the account's time zone, for the THG quota declared early in the month. Attribute `month` (`YYYY-MM`). A charge that crosses the change of month counts in the month it started. |
 | Meter reading | sensor, kWh, diagnostic | The charger's own meter register, when it reports one. Not for statistics. |
 | Cost this month | sensor, monetary, `total` | What the paid charges that started this month cost, with VAT, invoiced or not, in the account's currency (QR orders and paying customers' cards). Back to 0 on the 1st (`last_reset`). |
 | Cost this month (net) | sensor, monetary, `total` | The same without VAT (the rate of each invoice, or the account's energy tax). |
 | Collected this month | sensor, monetary, `total` | What already came in from those charges: the QR payment and the paid part of each invoice (partial payments prorated). |
 | Collected this month (net) | sensor, monetary, `total` | The same without VAT. |
+| Cost last month, Collected last month (and their net versions) | sensor, monetary, `total` | The same four amounts for the previous month. |
 
 And per connector:
 
@@ -153,11 +155,13 @@ Ladestationen des Kontos.
 ### Was du bekommst
 
 Ein Gerät pro Ladestation mit Status, **Gesamtenergie** (kWh, Summe aller Ladevorgänge, `total_increasing`, passend
-für das Energie-Dashboard), **Energie diesen Monat** (laufender Monat in der Zeitzone des Kontos, für die THG-Quote)
-und **Zählerstand** (der eigene Zähler der Ladestation, als Diagnose, nicht für Statistiken). Dazu vier Geldbeträge in
+für das Energie-Dashboard), **Energie diesen Monat** (laufender Monat in der Zeitzone des Kontos, für die THG-Quote),
+**Energie letzten Monat** (der vorige Kalendermonat, für die THG-Quote, die man am Monatsanfang einträgt; Attribut
+`month`; ein Ladevorgang über den Monatswechsel zählt im Monat, in dem er begonnen hat) und **Zählerstand** (der eigene Zähler der Ladestation, als Diagnose, nicht für Statistiken). Dazu vier Geldbeträge in
 der Währung des Kontos, die am 1. wieder bei 0 beginnen: **Kosten diesen Monat** (was die bezahlten Ladevorgänge, die
 in diesem Monat begonnen haben, mit MwSt. kosten, abgerechnet oder nicht), **Kosten diesen Monat (netto)**, **Davon
-kassiert** (die QR-Zahlung und der bezahlte Teil jeder Rechnung) und **Davon kassiert (netto)**. Kostenlose
+kassiert diesen Monat** (die QR-Zahlung und der bezahlte Teil jeder Rechnung) und **Davon kassiert diesen Monat (netto)**, und dieselben vier
+für den Vormonat (**Kosten letzten Monat**, **Davon kassiert letzten Monat**, jeweils auch netto). Kostenlose
 Ladevorgänge, „Nur mit Karte, ohne Abrechnung“, Mitarbeiter und mit Guthaben Bezahltes zählen nicht; Roaming (OCPI)
 vorerst auch nicht. Pro Ladepunkt:
 **Eingesteckt**, Status des Ladepunkts, **Energie Ladevorgang**, **Kosten Ladevorgang** (vorläufig, in der Währung des

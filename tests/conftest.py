@@ -18,7 +18,12 @@ URL = "https://firma.ezdis.net/api/integrations/ev-chargers/live"
 WWW_URL = "https://www.ezdis.net/api/integrations/ev-chargers/live"
 
 LIVE: dict[str, Any] = {
-    "account": {"domain": ACCOUNT, "timezone": "Europe/Berlin", "month": "2026-12"},
+    "account": {
+        "domain": ACCOUNT,
+        "timezone": "Europe/Berlin",
+        "month": "2026-12",
+        "lastMonth": "2026-11",
+    },
     "generatedAt": "2026-12-17T10:00:00+01:00",
     "refreshSeconds": 10,
     "active": True,
@@ -43,6 +48,16 @@ LIVE: dict[str, Any] = {
                 "monthCostNet": 35.71,
                 "monthCollected": 30.0,
                 "monthCollectedNet": 25.21,
+                "unconvertedCurrencies": [],
+            },
+            "lastMonth": {
+                "month": "2026-11",
+                "energyKwh": 182.4,
+                "currency": "EUR",
+                "cost": 61.0,
+                "costNet": 51.26,
+                "collected": 48.8,
+                "collectedNet": 41.01,
                 "unconvertedCurrencies": [],
             },
             "connectors": [

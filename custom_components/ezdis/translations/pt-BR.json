@@ -178,10 +178,25 @@
         "name": "Custo este mês (líquido)"
       },
       "month_collected": {
-        "name": "Já recebido"
+        "name": "Já recebido este mês"
       },
       "month_collected_net": {
-        "name": "Já recebido (líquido)"
+        "name": "Já recebido este mês (líquido)"
+      },
+      "last_month_energy": {
+        "name": "Energia do mês passado"
+      },
+      "last_month_cost": {
+        "name": "Custo do mês passado"
+      },
+      "last_month_cost_net": {
+        "name": "Custo do mês passado (líquido)"
+      },
+      "last_month_collected": {
+        "name": "Já recebido do mês passado"
+      },
+      "last_month_collected_net": {
+        "name": "Já recebido do mês passado (líquido)"
       }
     }
   },
