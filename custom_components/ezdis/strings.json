@@ -6,12 +6,20 @@
         "description": "Create a read-only token in the EzDIS app: Chargers › Settings › Home Assistant. Enter the address you use to open the app.",
         "data": {
           "account": "Account address",
-          "token": "Read-only token",
-          "api_url": "API URL (advanced)",
-          "allow_insecure_http": "Accept unencrypted http"
+          "token": "Read-only token"
         },
         "data_description": {
           "account": "For example company.ezdis.net"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced: own server",
+            "description": "Only for a test server. Leave it empty to use the EzDIS servers.",
+            "data": {
+              "api_url": "API URL",
+              "allow_insecure_http": "Accept unencrypted http"
+            }
+          }
         }
       },
       "reauth_confirm": {
@@ -40,10 +48,13 @@
         "title": "Polling",
         "data": {
           "scan_interval": "Refresh every (seconds)",
-          "adaptive_interval": "Adjust the interval automatically"
+          "adaptive_interval": "Adjust the interval automatically",
+          "idle_scan_interval": "Interval when nothing is plugged in (seconds)"
         },
         "data_description": {
-          "adaptive_interval": "About 15 s while a vehicle is plugged in or charging, about 2 minutes when everything is free. The interval above is always the minimum."
+          "scan_interval": "5 to 1800 seconds. Always the minimum, also while charging.",
+          "adaptive_interval": "About 15 s while a vehicle is plugged in or charging, the idle interval below when everything is free. The interval above is always the minimum. Off: the interval above all the time.",
+          "idle_scan_interval": "120 to 1800 seconds (default 120). Used with automatic adjustment when nothing is plugged in; for example 900 asks every 15 minutes while idle and keeps the short interval while charging."
         }
       }
     }
@@ -138,6 +149,18 @@
       },
       "meter_reading": {
         "name": "Meter reading"
+      },
+      "month_cost": {
+        "name": "Cost this month"
+      },
+      "month_cost_net": {
+        "name": "Cost this month (net)"
+      },
+      "month_collected": {
+        "name": "Collected this month"
+      },
+      "month_collected_net": {
+        "name": "Collected this month (net)"
       }
     }
   }

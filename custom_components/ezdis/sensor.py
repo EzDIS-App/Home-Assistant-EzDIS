@@ -1,9 +1,11 @@
-"""Sensors: charger status and energy, and per connector status, charge kWh, cost, power and who is charging."""
+"""Sensors: charger status, energy and money of the month, and per connector status, charge kWh, cost, power and who is
+charging."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -16,6 +18,7 @@ from homeassistant.components.sensor import (
 from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import CHARGER_STATUSES, CONNECTOR_STATUSES, NOBODY
 from .coordinator import EzdisConfigEntry, EzdisCoordinator
@@ -41,6 +44,22 @@ class ConnectorSensorDescription(SensorEntityDescription):
 def _energy(charger: dict[str, Any], key: str) -> float | None:
     value = (charger.get("energy") or {}).get(key)
     return float(value) if value is not None else None
+
+
+def _money(charger: dict[str, Any], key: str) -> float | None:
+    value = (charger.get("money") or {}).get(key)
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+# Money of the month (charges that started this month in the account's time zone, in the account's currency): what they
+# cost and how much of it was already collected, with and without VAT. `total` with last_reset at the start of the month:
+# it starts again at 0 every month and may go down (a refund, a corrected charge), so never `total_increasing`.
+MONEY_KEYS: dict[str, str] = {
+    "month_cost": "monthCost",
+    "month_cost_net": "monthCostNet",
+    "month_collected": "monthCollected",
+    "month_collected_net": "monthCollectedNet",
+}
 
 
 CHARGER_SENSORS: tuple[ChargerSensorDescription, ...] = (
@@ -77,6 +96,16 @@ CHARGER_SENSORS: tuple[ChargerSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         suggested_display_precision=2,
         value=lambda c: _energy(c, "monthKwh"),
+    ),
+    *(
+        ChargerSensorDescription(
+            key=key,
+            device_class=SensorDeviceClass.MONETARY,
+            state_class=SensorStateClass.TOTAL,
+            suggested_display_precision=2,
+            value=lambda c, field=field: _money(c, field),
+        )
+        for key, field in MONEY_KEYS.items()
     ),
 )
 
@@ -163,6 +192,7 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
         self.entity_description = description
         self._last: float | None = None
         self._last_month: str | None = None
+        self._currency: str | None = None
 
     async def async_added_to_hass(self) -> None:
         """Restore the guard of the totals (value and, for the month, which month it belongs to)."""
@@ -202,13 +232,41 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
         return value
 
     @property
+    def native_unit_of_measurement(self) -> str | None:
+        if self.entity_description.key not in MONEY_KEYS:
+            return self.entity_description.native_unit_of_measurement
+        # The account's currency (charges in another one are converted by the server).
+        currency = ((self.charger or {}).get("money") or {}).get("currency")
+        if currency:
+            self._currency = str(currency).upper()
+        return self._currency
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """Midnight of the 1st of the month in the account's time zone: the money totals start again from there."""
+        if self.entity_description.key not in MONEY_KEYS or self.coordinator.data is None:
+            return None
+        account = self.coordinator.data.account
+        try:
+            year, month = (int(part) for part in str(account.get("month")).split("-", 1))
+            zone = dt_util.get_time_zone(str(account.get("timezone") or "")) or dt_util.UTC
+            return datetime(year, month, 1, tzinfo=zone)
+        except (TypeError, ValueError):
+            return None
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         charger = self.charger or {}
-        if self.entity_description.key == "status":
+        key = self.entity_description.key
+        if key == "status":
             return {"online": charger.get("online"), "last_seen": charger.get("lastSeenAt")}
-        if self.entity_description.key == "month_energy":
-            account = self.coordinator.data.account if self.coordinator.data else {}
+        account = self.coordinator.data.account if self.coordinator.data else {}
+        if key == "month_energy":
             return {"month": account.get("month"), "time_zone": account.get("timezone")}
+        if key in MONEY_KEYS:
+            money = charger.get("money") or {}
+            # Charges in a currency without an exchange rate are left out (never added as if 1:1): listed here.
+            return {"month": account.get("month"), "left_out_currencies": money.get("unconvertedCurrencies") or []}
         return None
 
 

@@ -43,7 +43,11 @@ def state(hass: HomeAssistant, platform: str, key: str):
 async def test_a_charging_keba(hass: HomeAssistant, aioclient_mock, mock_entry, live) -> None:
     await setup(hass, aioclient_mock, mock_entry, live)
 
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, f"{ACCOUNT}_7")})
+    registry = dr.async_get(hass)
+    # async_get_device is deprecated on new Home Assistant versions; the identifier lookup does not exist on 2026.2.
+    find = getattr(registry, "async_get_device_by_identifier", None)
+    identifier = (DOMAIN, f"{ACCOUNT}_7")
+    device = find(identifier, mock_entry.entry_id) if find else registry.async_get_device(identifiers={identifier})
     assert (device.name, device.manufacturer, device.model, device.sw_version) == ("Garage KEBA", "KEBA AG", "KC-P30", "1.15.0")
 
     assert state(hass, "binary_sensor", "7_1_plugged").state == STATE_ON
@@ -291,3 +295,93 @@ async def test_setup_retries_when_the_account_is_down(hass: HomeAssistant, aiocl
     await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done()
     assert mock_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_the_money_of_the_month_with_and_without_vat(hass: HomeAssistant, aioclient_mock, mock_entry, live) -> None:
+    await setup(hass, aioclient_mock, mock_entry, live)
+    values = {key: state(hass, "sensor", f"7_{key}") for key in ("month_cost", "month_cost_net", "month_collected", "month_collected_net")}
+    assert {key: s.state for key, s in values.items()} == {
+        "month_cost": "42.5", "month_cost_net": "35.71", "month_collected": "30.0", "month_collected_net": "25.21",
+    }
+    cost = values["month_cost"]
+    # Monetary, in the account's currency, `total` (it can go down and starts again every month), enabled by default.
+    assert (cost.attributes["unit_of_measurement"], cost.attributes["device_class"], cost.attributes["state_class"]) == ("EUR", "monetary", "total")
+    assert cost.attributes["last_reset"] == "2026-12-01T00:00:00+01:00"
+    assert cost.attributes["month"] == "2026-12" and cost.attributes["left_out_currencies"] == []
+    assert cost.name == "Garage KEBA Cost this month"
+    assert all(not er.async_get(hass).async_get(s.entity_id).disabled for s in values.values())
+
+    # A new month: the server sends 0 and last_reset moves to the 1st of the new month.
+    live["account"]["month"] = "2027-01"
+    live["chargers"][0]["money"].update(monthCost=0, monthCostNet=0, monthCollected=0, monthCollectedNet=0, unconvertedCurrencies=["USD"])
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    cost = state(hass, "sensor", "7_month_cost")
+    assert (cost.state, cost.attributes["last_reset"], cost.attributes["left_out_currencies"]) == ("0.0", "2027-01-01T00:00:00+01:00", ["USD"])
+
+    # A server without the money block (older version): unknown, not an error.
+    del live["chargers"][0]["money"]
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert state(hass, "sensor", "7_month_collected").state == STATE_UNKNOWN
+
+
+async def test_an_idle_interval_of_its_own(hass: HomeAssistant, aioclient_mock, mock_entry, live) -> None:
+    await setup(hass, aioclient_mock, mock_entry, live)
+    coordinator = mock_entry.runtime_data
+    coordinator.idle_interval = 900
+    # Charging: still 15 s.
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert coordinator.update_interval.total_seconds() == 15
+    # Nothing plugged in: 15 minutes instead of the server's 2.
+    live.update(active=False, suggestedPollSeconds=120)
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert coordinator.update_interval.total_seconds() == 900
+    # The chosen minimum still wins when longer, and nothing goes past 30 minutes.
+    coordinator.user_interval = 1800
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert coordinator.update_interval.total_seconds() == 1800
+    # Without automatic adjustment the idle interval is not used: always the chosen one.
+    coordinator.user_interval = 30
+    coordinator.adaptive = False
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+    assert coordinator.update_interval.total_seconds() == 30
+
+
+async def test_entities_bring_the_icons_of_the_example_dashboard(hass: HomeAssistant, aioclient_mock, mock_entry, live) -> None:
+    from homeassistant.helpers.icon import async_get_icons
+
+    await setup(hass, aioclient_mock, mock_entry, live)
+    icons = (await async_get_icons(hass, "entity", integrations=[DOMAIN]))[DOMAIN]
+    sensor, binary = icons["sensor"], icons["binary_sensor"]
+    assert sensor["status"]["default"] == "mdi:ev-station"
+    assert binary["plugged"]["default"] == "mdi:ev-plug-type2" and binary["plugged"]["state"]["off"] == "mdi:power-plug-off"
+    assert sensor["power"]["default"] == "mdi:flash"
+    assert {sensor[k]["default"] for k in ("total_energy", "month_energy", "session_energy")} == {"mdi:lightning-bolt"}
+    # The status icon changes with the state: charging, paused, fault, offline.
+    assert [sensor["status"]["state"][s] for s in ("charging", "suspended", "faulted", "offline")] == [
+        "mdi:battery-charging", "mdi:pause-circle", "mdi:alert-circle", "mdi:lan-disconnect",
+    ]
+    assert sensor["connector_status_connector"] == sensor["connector_status"]
+    # Every entity has a translation key with an icon (multi-connector names included).
+    registry = er.async_get(hass)
+    for entry in er.async_entries_for_config_entry(registry, mock_entry.entry_id):
+        assert entry.translation_key in icons[entry.domain], entry.translation_key
+
+
+def test_every_language_has_the_same_texts() -> None:
+    import json
+    from pathlib import Path
+
+    import custom_components.ezdis as integration
+
+    root = Path(integration.__file__).parent
+
+    def keys(value: Any, prefix: str = "") -> set[str]:
+        if not isinstance(value, dict):
+            return {prefix}
+        return set().union(*(keys(child, f"{prefix}.{key}") for key, child in value.items()))
+
+    strings = keys(json.loads((root / "strings.json").read_text()))
+    languages = sorted(path.stem for path in (root / "translations").glob("*.json"))
+    assert languages == ["de", "en", "es", "fr", "pl", "pt-BR"]
+    for language in languages:
+        assert keys(json.loads((root / "translations" / f"{language}.json").read_text())) == strings, language

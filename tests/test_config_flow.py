@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import pytest
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, section
 
 from custom_components.ezdis.api import default_api_url, is_secure_api_url
+from custom_components.ezdis.config_flow import ADVANCED
 from custom_components.ezdis.const import (
     CONF_ACCOUNT,
     CONF_ADAPTIVE,
     CONF_ALLOW_HTTP,
     CONF_API_URL,
+    CONF_IDLE_SCAN_INTERVAL,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN,
     DOMAIN,
@@ -48,12 +51,12 @@ async def test_ezgym_accounts_use_the_ezgym_api_and_advanced_users_can_set_one(h
 
     aioclient_mock.get("http://proxy-dev/api/integrations/ev-chargers/live", json=live)
     result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER, "show_advanced_options": True}
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     # A container name is not a literal private IP: plain http needs the explicit box.
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_ACCOUNT: "localhost", CONF_TOKEN: TOKEN, CONF_API_URL: "http://proxy-dev/", CONF_ALLOW_HTTP: True},
+        {CONF_ACCOUNT: "localhost", CONF_TOKEN: TOKEN, ADVANCED: {CONF_API_URL: "http://proxy-dev/", CONF_ALLOW_HTTP: True}},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_API_URL] == "http://proxy-dev/"
@@ -116,31 +119,54 @@ async def test_options_set_the_polling_interval(hass: HomeAssistant, aioclient_m
     result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_SCAN_INTERVAL: 10, CONF_ADAPTIVE: False})
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_entry.options == {CONF_SCAN_INTERVAL: 10, CONF_ADAPTIVE: False}
+    # The idle interval keeps its default (120 s) when it is not touched.
+    assert mock_entry.options == {CONF_SCAN_INTERVAL: 10, CONF_ADAPTIVE: False, CONF_IDLE_SCAN_INTERVAL: 120}
     assert mock_entry.runtime_data.update_interval.total_seconds() == 10
     assert mock_entry.runtime_data.adaptive is False
 
 
+async def test_options_accept_up_to_30_minutes_and_an_idle_interval(hass: HomeAssistant, aioclient_mock, mock_entry, live) -> None:
+    aioclient_mock.get(URL, json=live)
+    mock_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SCAN_INTERVAL: 1800, CONF_ADAPTIVE: True, CONF_IDLE_SCAN_INTERVAL: 900}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_entry.options == {CONF_SCAN_INTERVAL: 1800, CONF_ADAPTIVE: True, CONF_IDLE_SCAN_INTERVAL: 900}
+    assert mock_entry.runtime_data.idle_interval == 900
+
+    # The form shows the saved values; more than 30 minutes, or an idle interval under 2 minutes, is rejected.
+    for bad in ({CONF_SCAN_INTERVAL: 1801, CONF_ADAPTIVE: True, CONF_IDLE_SCAN_INTERVAL: 900}, {CONF_SCAN_INTERVAL: 15, CONF_ADAPTIVE: True, CONF_IDLE_SCAN_INTERVAL: 60}):
+        result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+        with pytest.raises(vol.Invalid):
+            await hass.config_entries.options.async_configure(result["flow_id"], bad)
+
+
 async def test_a_custom_api_url_must_be_https_unless_it_is_local(hass: HomeAssistant, aioclient_mock, live) -> None:
     result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER, "show_advanced_options": True}
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    assert CONF_ALLOW_HTTP in result["data_schema"].schema
+    assert ADVANCED in result["data_schema"].schema
     for url in ("http://api.example.com", "http://nas.local", "http://proxy-dev"):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: url}
+            result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, ADVANCED: {CONF_API_URL: url}}
         )
         assert result["errors"] == {CONF_API_URL: "insecure_url"}, url
     assert aioclient_mock.call_count == 0
 
     # «Accept unencrypted http» lets a home name through, never another scheme.
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: "ftp://nas.local", CONF_ALLOW_HTTP: True}
+        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, ADVANCED: {CONF_API_URL: "ftp://nas.local", CONF_ALLOW_HTTP: True}}
     )
     assert result["errors"] == {CONF_API_URL: "insecure_url"}
     aioclient_mock.get("http://nas.local:8080/api/integrations/ev-chargers/live", json=live)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: "http://nas.local:8080", CONF_ALLOW_HTTP: True}
+        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, ADVANCED: {CONF_API_URL: "http://nas.local:8080", CONF_ALLOW_HTTP: True}}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_API_URL] == "http://nas.local:8080"
@@ -152,9 +178,16 @@ async def test_a_custom_api_url_must_be_https_unless_it_is_local(hass: HomeAssis
 
 
 async def test_without_advanced_mode_there_is_no_http_box(hass: HomeAssistant) -> None:
+    # «API URL» and «Accept unencrypted http» are not on the form itself: they live in a collapsed section (the
+    # deprecated show_advanced_options is always true on new Home Assistant versions).
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    assert CONF_ALLOW_HTTP not in result["data_schema"].schema
-    assert CONF_API_URL not in result["data_schema"].schema
+    schema = result["data_schema"].schema
+    assert CONF_ALLOW_HTTP not in schema
+    assert CONF_API_URL not in schema
+    advanced = schema[next(key for key in schema if key == ADVANCED)]
+    assert isinstance(advanced, section)
+    assert advanced.options["collapsed"] is True
+    assert {str(key) for key in advanced.schema.schema} == {CONF_API_URL, CONF_ALLOW_HTTP}
 
 
 def test_the_api_lives_on_the_account_subdomain_unless_it_is_not_one_of_the_brand() -> None:
@@ -187,10 +220,10 @@ async def test_a_subdomain_that_does_not_serve_the_api_is_retried_once_on_the_ma
 async def test_a_configured_api_url_is_used_as_is_without_a_fallback(hass: HomeAssistant, aioclient_mock) -> None:
     aioclient_mock.get("https://api.example.test/api/integrations/ev-chargers/live", status=404)
     result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER, "show_advanced_options": True}
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, CONF_API_URL: "https://api.example.test/"}
+        result["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, ADVANCED: {CONF_API_URL: "https://api.example.test/"}}
     )
     assert result["errors"] == {"base": "invalid_account"}
     assert aioclient_mock.call_count == 1

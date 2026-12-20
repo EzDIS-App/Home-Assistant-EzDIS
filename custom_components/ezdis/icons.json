@@ -1,0 +1,110 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "plugged": {
+        "default": "mdi:ev-plug-type2",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "plugged_connector": {
+        "default": "mdi:ev-plug-type2",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:ev-station",
+        "state": {
+          "waiting": "mdi:timer-sand",
+          "preparing": "mdi:ev-plug-type2",
+          "charging": "mdi:battery-charging",
+          "suspended": "mdi:pause-circle",
+          "finishing": "mdi:battery-check",
+          "faulted": "mdi:alert-circle",
+          "offline": "mdi:lan-disconnect",
+          "unavailable": "mdi:cancel"
+        }
+      },
+      "connector_status": {
+        "default": "mdi:ev-station",
+        "state": {
+          "preparing": "mdi:ev-plug-type2",
+          "charging": "mdi:battery-charging",
+          "suspended_ev": "mdi:pause-circle",
+          "suspended_evse": "mdi:pause-circle",
+          "finishing": "mdi:battery-check",
+          "reserved": "mdi:calendar-clock",
+          "unavailable": "mdi:cancel",
+          "faulted": "mdi:alert-circle",
+          "occupied": "mdi:ev-plug-type2",
+          "offline": "mdi:lan-disconnect",
+          "unknown": "mdi:help-circle-outline"
+        }
+      },
+      "connector_status_connector": {
+        "default": "mdi:ev-station",
+        "state": {
+          "preparing": "mdi:ev-plug-type2",
+          "charging": "mdi:battery-charging",
+          "suspended_ev": "mdi:pause-circle",
+          "suspended_evse": "mdi:pause-circle",
+          "finishing": "mdi:battery-check",
+          "reserved": "mdi:calendar-clock",
+          "unavailable": "mdi:cancel",
+          "faulted": "mdi:alert-circle",
+          "occupied": "mdi:ev-plug-type2",
+          "offline": "mdi:lan-disconnect",
+          "unknown": "mdi:help-circle-outline"
+        }
+      },
+      "total_energy": {
+        "default": "mdi:lightning-bolt"
+      },
+      "month_energy": {
+        "default": "mdi:lightning-bolt"
+      },
+      "session_energy": {
+        "default": "mdi:lightning-bolt"
+      },
+      "session_energy_connector": {
+        "default": "mdi:lightning-bolt"
+      },
+      "meter_reading": {
+        "default": "mdi:counter"
+      },
+      "power": {
+        "default": "mdi:flash"
+      },
+      "power_connector": {
+        "default": "mdi:flash"
+      },
+      "session_cost": {
+        "default": "mdi:cash"
+      },
+      "session_cost_connector": {
+        "default": "mdi:cash"
+      },
+      "charging_by": {
+        "default": "mdi:account"
+      },
+      "charging_by_connector": {
+        "default": "mdi:account"
+      },
+      "month_cost": {
+        "default": "mdi:cash-multiple"
+      },
+      "month_cost_net": {
+        "default": "mdi:cash-multiple"
+      },
+      "month_collected": {
+        "default": "mdi:cash-check"
+      },
+      "month_collected_net": {
+        "default": "mdi:cash-check"
+      }
+    }
+  }
+}

@@ -6,12 +6,20 @@
         "description": "Crear un token de solo lectura en la app de EzDIS: Cargadores › Ajustes › Home Assistant. Escribir la dirección con la que se abre la app.",
         "data": {
           "account": "Dirección de la cuenta",
-          "token": "Token de solo lectura",
-          "api_url": "URL de la API (avanzado)",
-          "allow_insecure_http": "Acepto http sin cifrar"
+          "token": "Token de solo lectura"
         },
         "data_description": {
           "account": "Por ejemplo empresa.ezdis.net"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avanzado: servidor propio",
+            "description": "Solo para un servidor de prueba. Dejar vacío para usar los servidores de EzDIS.",
+            "data": {
+              "api_url": "URL de la API",
+              "allow_insecure_http": "Acepto http sin cifrar"
+            }
+          }
         }
       },
       "reauth_confirm": {
@@ -40,10 +48,13 @@
         "title": "Consulta",
         "data": {
           "scan_interval": "Actualizar cada (segundos)",
-          "adaptive_interval": "Ajustar el intervalo solo"
+          "adaptive_interval": "Ajustar el intervalo solo",
+          "idle_scan_interval": "Intervalo sin nada enchufado (segundos)"
         },
         "data_description": {
-          "adaptive_interval": "Unos 15 s mientras hay un vehículo enchufado o cargando, unos 2 minutos cuando todo está libre. El intervalo de arriba es siempre el mínimo."
+          "scan_interval": "De 5 a 1800 segundos. Siempre es el mínimo, también mientras carga.",
+          "adaptive_interval": "Unos 15 s mientras hay un vehículo enchufado o cargando, y el intervalo de abajo cuando todo está libre. El intervalo de arriba es siempre el mínimo. Apagado: siempre el intervalo de arriba.",
+          "idle_scan_interval": "De 120 a 1800 segundos (120 por defecto). Vale con el ajuste automático cuando no hay nada enchufado; con 900 consulta cada 15 minutos sin actividad y sigue con el intervalo corto mientras carga."
         }
       }
     }
@@ -138,6 +149,18 @@
       },
       "meter_reading": {
         "name": "Lectura del medidor"
+      },
+      "month_cost": {
+        "name": "Costo este mes"
+      },
+      "month_cost_net": {
+        "name": "Costo este mes (neto)"
+      },
+      "month_collected": {
+        "name": "Ya cobrado"
+      },
+      "month_collected_net": {
+        "name": "Ya cobrado (neto)"
       }
     }
   }

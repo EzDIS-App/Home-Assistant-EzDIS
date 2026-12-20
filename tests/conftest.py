@@ -37,6 +37,14 @@ LIVE: dict[str, Any] = {
             "lastSeenAt": "2026-12-17T09:59:55+01:00",
             "powerKw": 10.8,
             "energy": {"totalKwh": 315.75, "meterKwh": 1015.75, "monthKwh": 10.75},
+            "money": {
+                "currency": "EUR",
+                "monthCost": 42.5,
+                "monthCostNet": 35.71,
+                "monthCollected": 30.0,
+                "monthCollectedNet": 25.21,
+                "unconvertedCurrencies": [],
+            },
             "connectors": [
                 {
                     "connectorId": 1,

@@ -15,7 +15,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import EzdisApi, EzdisAuthError, EzdisConnectionError, EzdisError
 from .const import (
     CONF_ADAPTIVE,
+    CONF_IDLE_SCAN_INTERVAL,
     CONF_SCAN_INTERVAL,
+    DEFAULT_IDLE_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_BACKOFF,
@@ -40,8 +42,10 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
 
     With «adjust the interval automatically» (default) it follows the server's suggestedPollSeconds: 15 s while a
     vehicle is plugged in or charging on a connected charger, 2 minutes when everything is free, offline or faulted.
-    The interval chosen in the options is always the minimum (60 s stays 60 s while charging). Without it, the chosen
-    interval is used all the time.
+    The interval chosen in the options is always the minimum (60 s stays 60 s while charging). When nothing is plugged
+    in, the «interval when nothing is plugged in» option (120 to 1800 s, default 120) applies too: 900 asks every
+    15 minutes while idle and keeps the short interval while charging. Without automatic adjustment, the chosen interval
+    is used all the time (the idle option is ignored).
     """
 
     config_entry: EzdisConfigEntry
@@ -49,6 +53,7 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
     def __init__(self, hass: HomeAssistant, entry: EzdisConfigEntry, api: EzdisApi) -> None:
         self.user_interval = int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         self.adaptive = bool(entry.options.get(CONF_ADAPTIVE, True))
+        self.idle_interval = int(entry.options.get(CONF_IDLE_SCAN_INTERVAL, DEFAULT_IDLE_SCAN_INTERVAL))
         super().__init__(
             hass,
             _LOGGER,
@@ -63,12 +68,17 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
         """Seconds until the next poll after a good answer.
 
         The server's suggestion is a floor, never something imposed: with activity it is 15 s, so a user who chose
-        60 s keeps 60 s and one who chose 5 s gets 15 s; when idle it is 2 minutes, or the user's interval if longer.
+        60 s keeps 60 s and one who chose 5 s gets 15 s; when idle it is 2 minutes, the idle interval or the user's
+        interval, whichever is longest.
         """
         suggested = data.get("suggestedPollSeconds")
         if not self.adaptive or not isinstance(suggested, (int, float)) or suggested <= 0:
             return self.user_interval
-        return max(self.user_interval, min(int(suggested), MAX_SUGGESTED_INTERVAL))
+        interval = max(self.user_interval, min(int(suggested), MAX_SUGGESTED_INTERVAL))
+        active = data.get("active")
+        # The server says whether something is plugged in; an older one only through its 2-minute suggestion.
+        idle = active is False if isinstance(active, bool) else suggested >= DEFAULT_IDLE_SCAN_INTERVAL
+        return max(interval, self.idle_interval) if idle else interval
 
     async def _async_update_data(self) -> EzdisData:
         try:

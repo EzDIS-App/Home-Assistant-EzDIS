@@ -1,14 +1,20 @@
 {
   "domain": "ezdis",
   "name": "EzDIS EV chargers",
+  "categories": [
+    "energy.ev_charging"
+  ],
   "codeowners": [
     "@ignaciovigna"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "documentation": "https://github.com/EzDIS-App/Home-Assistant-EzDIS",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/EzDIS-App/Home-Assistant-EzDIS/issues",
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

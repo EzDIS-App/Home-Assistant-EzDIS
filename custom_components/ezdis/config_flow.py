@@ -9,6 +9,7 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     NumberSelector,
@@ -35,15 +36,22 @@ from .const import (
     CONF_ADAPTIVE,
     CONF_ALLOW_HTTP,
     CONF_API_URL,
+    CONF_IDLE_SCAN_INTERVAL,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN,
+    DEFAULT_IDLE_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_SCAN_INTERVAL,
+    MIN_IDLE_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
 
 TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+# «API URL» and «Accept unencrypted http» live in a collapsed section (show_advanced_options is deprecated and, on new
+# Home Assistant versions, always true): almost nobody needs them, but they are there for a test server at home.
+ADVANCED = "advanced"
 
 
 class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -72,11 +80,12 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             account = normalize_account(user_input[CONF_ACCOUNT])
-            api_url = (user_input.get(CONF_API_URL) or "").strip() or None
+            advanced = user_input.get(ADVANCED) or {}
+            api_url = (advanced.get(CONF_API_URL) or "").strip() or None
             await self.async_set_unique_id(account)
             self._abort_if_unique_id_configured()
             # http:// only to localhost or a literal private IP, unless the user ticks «accept unencrypted http».
-            allow_http = bool(user_input.get(CONF_ALLOW_HTTP, False))
+            allow_http = bool(advanced.get(CONF_ALLOW_HTTP, False))
             if api_url and not (is_secure_api_url(api_url) or (allow_http and allows_plain_http(api_url))):
                 errors = {CONF_API_URL: "insecure_url"}
             else:
@@ -91,9 +100,15 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_ACCOUNT, default=(user_input or {}).get(CONF_ACCOUNT, "")): str,
             vol.Required(CONF_TOKEN): TOKEN_SELECTOR,
         }
-        if self.show_advanced_options:
-            fields[vol.Optional(CONF_API_URL)] = str
-            fields[vol.Optional(CONF_ALLOW_HTTP, default=False)] = BooleanSelector()
+        fields[vol.Optional(ADVANCED)] = section(
+            vol.Schema(
+                {
+                    vol.Optional(CONF_API_URL): str,
+                    vol.Optional(CONF_ALLOW_HTTP, default=False): BooleanSelector(),
+                }
+            ),
+            {"collapsed": True},
+        )
         return self.async_show_form(step_id="user", data_schema=vol.Schema(fields), errors=errors)
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
@@ -128,8 +143,16 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
         return EzdisOptionsFlow()
 
 
+def _seconds(minimum: int) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=minimum, max=MAX_SCAN_INTERVAL, step=1, unit_of_measurement="s", mode=NumberSelectorMode.BOX
+        )
+    )
+
+
 class EzdisOptionsFlow(OptionsFlow):
-    """How often to ask (seconds)."""
+    """How often to ask (seconds): the minimum, automatic adjustment and the interval when nothing is plugged in."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -137,24 +160,19 @@ class EzdisOptionsFlow(OptionsFlow):
                 data={
                     CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
                     CONF_ADAPTIVE: bool(user_input.get(CONF_ADAPTIVE, True)),
+                    CONF_IDLE_SCAN_INTERVAL: int(user_input.get(CONF_IDLE_SCAN_INTERVAL, DEFAULT_IDLE_SCAN_INTERVAL)),
                 }
             )
         current = self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         adaptive = self.config_entry.options.get(CONF_ADAPTIVE, True)
+        idle = self.config_entry.options.get(CONF_IDLE_SCAN_INTERVAL, DEFAULT_IDLE_SCAN_INTERVAL)
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_SCAN_INTERVAL, default=current): NumberSelector(
-                        NumberSelectorConfig(
-                            min=MIN_SCAN_INTERVAL,
-                            max=MAX_SCAN_INTERVAL,
-                            step=1,
-                            unit_of_measurement="s",
-                            mode=NumberSelectorMode.BOX,
-                        )
-                    ),
+                    vol.Required(CONF_SCAN_INTERVAL, default=current): _seconds(MIN_SCAN_INTERVAL),
                     vol.Required(CONF_ADAPTIVE, default=adaptive): BooleanSelector(),
+                    vol.Required(CONF_IDLE_SCAN_INTERVAL, default=idle): _seconds(MIN_IDLE_SCAN_INTERVAL),
                 }
             ),
         )

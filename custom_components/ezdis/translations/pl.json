@@ -1,0 +1,167 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Konto EzDIS",
+        "description": "Utwórz token tylko do odczytu w aplikacji EzDIS: Ładowarki › Ustawienia › Home Assistant. Wpisz adres, którym otwierasz aplikację.",
+        "data": {
+          "account": "Adres konta",
+          "token": "Token tylko do odczytu"
+        },
+        "data_description": {
+          "account": "Na przykład firma.ezdis.net"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Zaawansowane: własny serwer",
+            "description": "Tylko dla serwera testowego. Zostaw puste, aby używać serwerów EzDIS.",
+            "data": {
+              "api_url": "Adres URL API",
+              "allow_insecure_http": "Akceptuj nieszyfrowane http"
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nowy token dla {account}",
+        "description": "Token został odwołany lub nie ma już dostępu. Utwórz nowy w Ładowarki › Ustawienia › Home Assistant.",
+        "data": {
+          "token": "Token tylko do odczytu"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Token jest nieprawidłowy, został odwołany lub jego użytkownik nie widzi ładowarek.",
+      "invalid_account": "Nie ma konta o tym adresie.",
+      "cannot_connect": "Nie udało się połączyć. Sprawdź adres i spróbuj ponownie.",
+      "account_unavailable": "Konto jest zawieszone lub chwilowo niedostępne.",
+      "insecure_url": "Użyj https://. Zwykłe http:// działa tylko z localhost lub prywatnym adresem IP albo po zaznaczeniu «Akceptuj nieszyfrowane http»."
+    },
+    "abort": {
+      "already_configured": "To konto jest już skonfigurowane.",
+      "reauth_successful": "Token zaktualizowany."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Odpytywanie",
+        "data": {
+          "scan_interval": "Odświeżaj co (sekundy)",
+          "adaptive_interval": "Dopasowuj interwał automatycznie",
+          "idle_scan_interval": "Interwał, gdy nic nie jest podłączone (sekundy)"
+        },
+        "data_description": {
+          "scan_interval": "Od 5 do 1800 sekund. Zawsze minimum, także podczas ładowania.",
+          "adaptive_interval": "Około 15 s, gdy pojazd jest podłączony lub się ładuje, oraz interwał poniżej, gdy wszystko jest wolne. Interwał powyżej jest zawsze minimum. Wyłączone: zawsze interwał powyżej.",
+          "idle_scan_interval": "Od 120 do 1800 sekund (domyślnie 120). Działa z automatycznym dopasowaniem, gdy nic nie jest podłączone; przy 900 zapytanie idzie co 15 minut bez aktywności, a podczas ładowania nadal krótko."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "plugged": {
+        "name": "Podłączony"
+      },
+      "plugged_connector": {
+        "name": "Złącze {connector} podłączone"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "waiting": "Czeka na pierwsze połączenie",
+          "available": "Dostępna",
+          "preparing": "Przygotowanie",
+          "charging": "Ładuje",
+          "suspended": "Wstrzymana",
+          "finishing": "Kończy",
+          "faulted": "Usterka",
+          "offline": "Offline",
+          "unavailable": "Wyłączona z użytku"
+        }
+      },
+      "total_energy": {
+        "name": "Energia łącznie"
+      },
+      "month_energy": {
+        "name": "Energia w tym miesiącu"
+      },
+      "connector_status": {
+        "name": "Status złącza",
+        "state": {
+          "available": "Dostępne",
+          "preparing": "Przygotowanie",
+          "charging": "Ładuje",
+          "suspended_ev": "Wstrzymane przez pojazd",
+          "suspended_evse": "Wstrzymane przez ładowarkę",
+          "finishing": "Kończy",
+          "reserved": "Zarezerwowane",
+          "unavailable": "Wyłączone z użytku",
+          "faulted": "Usterka",
+          "occupied": "Zajęte",
+          "offline": "Offline",
+          "unknown": "Nieznany"
+        }
+      },
+      "connector_status_connector": {
+        "name": "Status złącza {connector}",
+        "state": {
+          "available": "Dostępne",
+          "preparing": "Przygotowanie",
+          "charging": "Ładuje",
+          "suspended_ev": "Wstrzymane przez pojazd",
+          "suspended_evse": "Wstrzymane przez ładowarkę",
+          "finishing": "Kończy",
+          "reserved": "Zarezerwowane",
+          "unavailable": "Wyłączone z użytku",
+          "faulted": "Usterka",
+          "occupied": "Zajęte",
+          "offline": "Offline",
+          "unknown": "Nieznany"
+        }
+      },
+      "session_energy": {
+        "name": "Energia ładowania"
+      },
+      "session_energy_connector": {
+        "name": "Energia ładowania złącze {connector}"
+      },
+      "session_cost": {
+        "name": "Koszt ładowania"
+      },
+      "session_cost_connector": {
+        "name": "Koszt ładowania złącze {connector}"
+      },
+      "power": {
+        "name": "Moc ładowania"
+      },
+      "power_connector": {
+        "name": "Moc ładowania złącze {connector}"
+      },
+      "charging_by": {
+        "name": "Ładuje"
+      },
+      "charging_by_connector": {
+        "name": "Ładuje na złączu {connector}"
+      },
+      "meter_reading": {
+        "name": "Stan licznika"
+      },
+      "month_cost": {
+        "name": "Koszt w tym miesiącu"
+      },
+      "month_cost_net": {
+        "name": "Koszt w tym miesiącu (netto)"
+      },
+      "month_collected": {
+        "name": "Już pobrano"
+      },
+      "month_collected_net": {
+        "name": "Już pobrano (netto)"
+      }
+    }
+  }
+}

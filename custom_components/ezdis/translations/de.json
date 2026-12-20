@@ -6,12 +6,20 @@
         "description": "Erstelle in der EzDIS-App einen Nur-Lese-Token: Ladestationen › Einstellungen › Home Assistant. Gib die Adresse ein, mit der du die App öffnest.",
         "data": {
           "account": "Kontoadresse",
-          "token": "Nur-Lese-Token",
-          "api_url": "API-URL (erweitert)",
-          "allow_insecure_http": "Unverschlüsseltes http akzeptieren"
+          "token": "Nur-Lese-Token"
         },
         "data_description": {
           "account": "Zum Beispiel firma.ezdis.net"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert: eigener Server",
+            "description": "Nur für einen Testserver. Leer lassen, um die Server von EzDIS zu verwenden.",
+            "data": {
+              "api_url": "API-URL",
+              "allow_insecure_http": "Unverschlüsseltes http akzeptieren"
+            }
+          }
         }
       },
       "reauth_confirm": {
@@ -40,10 +48,13 @@
         "title": "Abfrage",
         "data": {
           "scan_interval": "Aktualisieren alle (Sekunden)",
-          "adaptive_interval": "Intervall automatisch anpassen"
+          "adaptive_interval": "Intervall automatisch anpassen",
+          "idle_scan_interval": "Intervall, wenn nichts eingesteckt ist (Sekunden)"
         },
         "data_description": {
-          "adaptive_interval": "Etwa 15 s, solange ein Fahrzeug eingesteckt ist oder lädt, etwa 2 Minuten, wenn alles frei ist. Das Intervall oben ist immer das Minimum."
+          "scan_interval": "5 bis 1800 Sekunden. Immer das Minimum, auch beim Laden.",
+          "adaptive_interval": "Etwa 15 s, solange ein Fahrzeug eingesteckt ist oder lädt, und das Intervall unten, wenn alles frei ist. Das Intervall oben ist immer das Minimum. Aus: immer das Intervall oben.",
+          "idle_scan_interval": "120 bis 1800 Sekunden (Standard 120). Gilt mit automatischer Anpassung, wenn nichts eingesteckt ist; mit 900 wird ohne Aktivität alle 15 Minuten gefragt und beim Laden weiter im kurzen Intervall."
         }
       }
     }
@@ -138,6 +149,18 @@
       },
       "meter_reading": {
         "name": "Zählerstand"
+      },
+      "month_cost": {
+        "name": "Kosten diesen Monat"
+      },
+      "month_cost_net": {
+        "name": "Kosten diesen Monat (netto)"
+      },
+      "month_collected": {
+        "name": "Davon kassiert"
+      },
+      "month_collected_net": {
+        "name": "Davon kassiert (netto)"
       }
     }
   }

@@ -1,0 +1,167 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conta EzDIS",
+        "description": "Crie um token somente leitura no app EzDIS: Carregadores › Configurações › Home Assistant. Digite o endereço com que você abre o app.",
+        "data": {
+          "account": "Endereço da conta",
+          "token": "Token somente leitura"
+        },
+        "data_description": {
+          "account": "Por exemplo empresa.ezdis.net"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avançado: servidor próprio",
+            "description": "Só para um servidor de teste. Deixe vazio para usar os servidores do EzDIS.",
+            "data": {
+              "api_url": "URL da API",
+              "allow_insecure_http": "Aceitar http sem criptografia"
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Novo token para {account}",
+        "description": "O token foi revogado ou não tem mais acesso. Crie um novo em Carregadores › Configurações › Home Assistant.",
+        "data": {
+          "token": "Token somente leitura"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "O token é inválido, foi revogado ou o usuário dele não pode ver os carregadores.",
+      "invalid_account": "Não existe conta com esse endereço.",
+      "cannot_connect": "Não foi possível conectar. Confira o endereço e tente de novo.",
+      "account_unavailable": "A conta está suspensa ou indisponível no momento.",
+      "insecure_url": "Use https://. http:// sem criptografia só funciona com localhost ou um IP privado, ou marcando «Aceitar http sem criptografia»."
+    },
+    "abort": {
+      "already_configured": "Esta conta já está configurada.",
+      "reauth_successful": "Token atualizado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Consulta",
+        "data": {
+          "scan_interval": "Atualizar a cada (segundos)",
+          "adaptive_interval": "Ajustar o intervalo automaticamente",
+          "idle_scan_interval": "Intervalo sem nada conectado (segundos)"
+        },
+        "data_description": {
+          "scan_interval": "De 5 a 1800 segundos. Sempre o mínimo, também durante a recarga.",
+          "adaptive_interval": "Cerca de 15 s enquanto um veículo está conectado ou carregando, e o intervalo abaixo quando tudo está livre. O intervalo acima é sempre o mínimo. Desligado: sempre o intervalo acima.",
+          "idle_scan_interval": "De 120 a 1800 segundos (padrão 120). Vale com o ajuste automático quando nada está conectado; com 900 consulta a cada 15 minutos sem atividade e mantém o intervalo curto durante a recarga."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "plugged": {
+        "name": "Conectado"
+      },
+      "plugged_connector": {
+        "name": "Conector {connector} conectado"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "waiting": "Aguardando a primeira conexão",
+          "available": "Disponível",
+          "preparing": "Preparando",
+          "charging": "Carregando",
+          "suspended": "Pausado",
+          "finishing": "Finalizando",
+          "faulted": "Falha",
+          "offline": "Offline",
+          "unavailable": "Fora de serviço"
+        }
+      },
+      "total_energy": {
+        "name": "Energia total"
+      },
+      "month_energy": {
+        "name": "Energia este mês"
+      },
+      "connector_status": {
+        "name": "Status do conector",
+        "state": {
+          "available": "Disponível",
+          "preparing": "Preparando",
+          "charging": "Carregando",
+          "suspended_ev": "Pausado pelo veículo",
+          "suspended_evse": "Pausado pelo carregador",
+          "finishing": "Finalizando",
+          "reserved": "Reservado",
+          "unavailable": "Fora de serviço",
+          "faulted": "Falha",
+          "occupied": "Ocupado",
+          "offline": "Offline",
+          "unknown": "Desconhecido"
+        }
+      },
+      "connector_status_connector": {
+        "name": "Status do conector {connector}",
+        "state": {
+          "available": "Disponível",
+          "preparing": "Preparando",
+          "charging": "Carregando",
+          "suspended_ev": "Pausado pelo veículo",
+          "suspended_evse": "Pausado pelo carregador",
+          "finishing": "Finalizando",
+          "reserved": "Reservado",
+          "unavailable": "Fora de serviço",
+          "faulted": "Falha",
+          "occupied": "Ocupado",
+          "offline": "Offline",
+          "unknown": "Desconhecido"
+        }
+      },
+      "session_energy": {
+        "name": "Energia da recarga"
+      },
+      "session_energy_connector": {
+        "name": "Energia da recarga conector {connector}"
+      },
+      "session_cost": {
+        "name": "Custo da recarga"
+      },
+      "session_cost_connector": {
+        "name": "Custo da recarga conector {connector}"
+      },
+      "power": {
+        "name": "Potência de recarga"
+      },
+      "power_connector": {
+        "name": "Potência de recarga conector {connector}"
+      },
+      "charging_by": {
+        "name": "Carregando"
+      },
+      "charging_by_connector": {
+        "name": "Carregando no conector {connector}"
+      },
+      "meter_reading": {
+        "name": "Leitura do medidor"
+      },
+      "month_cost": {
+        "name": "Custo este mês"
+      },
+      "month_cost_net": {
+        "name": "Custo este mês (líquido)"
+      },
+      "month_collected": {
+        "name": "Já recebido"
+      },
+      "month_collected_net": {
+        "name": "Já recebido (líquido)"
+      }
+    }
+  }
+}

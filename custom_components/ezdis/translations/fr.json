@@ -1,0 +1,167 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Compte EzDIS",
+        "description": "Créez un jeton en lecture seule dans l'application EzDIS : Bornes › Paramètres › Home Assistant. Saisissez l'adresse avec laquelle vous ouvrez l'application.",
+        "data": {
+          "account": "Adresse du compte",
+          "token": "Jeton en lecture seule"
+        },
+        "data_description": {
+          "account": "Par exemple entreprise.ezdis.net"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avancé : serveur propre",
+            "description": "Uniquement pour un serveur de test. Laissez vide pour utiliser les serveurs d’EzDIS.",
+            "data": {
+              "api_url": "URL de l’API",
+              "allow_insecure_http": "Accepter http non chiffré"
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nouveau jeton pour {account}",
+        "description": "Le jeton a été révoqué ou n'a plus accès. Créez-en un nouveau dans Bornes › Paramètres › Home Assistant.",
+        "data": {
+          "token": "Jeton en lecture seule"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Le jeton n'est pas valide, a été révoqué ou son utilisateur ne peut pas voir les bornes.",
+      "invalid_account": "Aucun compte avec cette adresse.",
+      "cannot_connect": "Connexion impossible. Vérifiez l'adresse et réessayez.",
+      "account_unavailable": "Le compte est suspendu ou indisponible pour le moment.",
+      "insecure_url": "Utilisez https://. http:// simple ne fonctionne qu'avec localhost ou une adresse IP privée, ou en cochant «Accepter http non chiffré»."
+    },
+    "abort": {
+      "already_configured": "Ce compte est déjà configuré.",
+      "reauth_successful": "Jeton mis à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Interrogation",
+        "data": {
+          "scan_interval": "Actualiser toutes les (secondes)",
+          "adaptive_interval": "Ajuster l'intervalle automatiquement",
+          "idle_scan_interval": "Intervalle quand rien n'est branché (secondes)"
+        },
+        "data_description": {
+          "scan_interval": "De 5 à 1800 secondes. Toujours le minimum, même pendant la charge.",
+          "adaptive_interval": "Environ 15 s tant qu'un véhicule est branché ou charge, et l'intervalle ci-dessous quand tout est libre. L'intervalle ci-dessus est toujours le minimum. Désactivé : l'intervalle ci-dessus en permanence.",
+          "idle_scan_interval": "De 120 à 1800 secondes (120 par défaut). Utilisé avec l'ajustement automatique quand rien n'est branché ; avec 900, la demande se fait toutes les 15 minutes sans activité et reste courte pendant la charge."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "plugged": {
+        "name": "Branché"
+      },
+      "plugged_connector": {
+        "name": "Prise {connector} branchée"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Statut",
+        "state": {
+          "waiting": "En attente de la première connexion",
+          "available": "Disponible",
+          "preparing": "Préparation",
+          "charging": "En charge",
+          "suspended": "En pause",
+          "finishing": "Fin de charge",
+          "faulted": "Défaut",
+          "offline": "Hors ligne",
+          "unavailable": "Hors service"
+        }
+      },
+      "total_energy": {
+        "name": "Énergie totale"
+      },
+      "month_energy": {
+        "name": "Énergie ce mois-ci"
+      },
+      "connector_status": {
+        "name": "Statut de la prise",
+        "state": {
+          "available": "Disponible",
+          "preparing": "Préparation",
+          "charging": "En charge",
+          "suspended_ev": "En pause par le véhicule",
+          "suspended_evse": "En pause par la borne",
+          "finishing": "Fin de charge",
+          "reserved": "Réservée",
+          "unavailable": "Hors service",
+          "faulted": "Défaut",
+          "occupied": "Occupée",
+          "offline": "Hors ligne",
+          "unknown": "Inconnu"
+        }
+      },
+      "connector_status_connector": {
+        "name": "Statut de la prise {connector}",
+        "state": {
+          "available": "Disponible",
+          "preparing": "Préparation",
+          "charging": "En charge",
+          "suspended_ev": "En pause par le véhicule",
+          "suspended_evse": "En pause par la borne",
+          "finishing": "Fin de charge",
+          "reserved": "Réservée",
+          "unavailable": "Hors service",
+          "faulted": "Défaut",
+          "occupied": "Occupée",
+          "offline": "Hors ligne",
+          "unknown": "Inconnu"
+        }
+      },
+      "session_energy": {
+        "name": "Énergie de la charge"
+      },
+      "session_energy_connector": {
+        "name": "Énergie de la charge prise {connector}"
+      },
+      "session_cost": {
+        "name": "Coût de la charge"
+      },
+      "session_cost_connector": {
+        "name": "Coût de la charge prise {connector}"
+      },
+      "power": {
+        "name": "Puissance de charge"
+      },
+      "power_connector": {
+        "name": "Puissance de charge prise {connector}"
+      },
+      "charging_by": {
+        "name": "En charge par"
+      },
+      "charging_by_connector": {
+        "name": "En charge par, prise {connector}"
+      },
+      "meter_reading": {
+        "name": "Index du compteur"
+      },
+      "month_cost": {
+        "name": "Coût ce mois-ci"
+      },
+      "month_cost_net": {
+        "name": "Coût ce mois-ci (HT)"
+      },
+      "month_collected": {
+        "name": "Déjà encaissé"
+      },
+      "month_collected_net": {
+        "name": "Déjà encaissé (HT)"
+      }
+    }
+  }
+}

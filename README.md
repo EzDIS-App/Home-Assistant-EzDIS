@@ -22,6 +22,10 @@ One device per charger, with:
 | Total energy | sensor, kWh, `total_increasing` | Sum of every charge of the charger. Always grows. Use it in the Energy dashboard. |
 | Energy this month | sensor, kWh | Current month in the account's time zone (for the German THG quota). |
 | Meter reading | sensor, kWh, diagnostic | The charger's own meter register, when it reports one. Not for statistics. |
+| Cost this month | sensor, monetary, `total` | What the paid charges that started this month cost, with VAT, invoiced or not, in the account's currency (QR orders and paying customers' cards). Back to 0 on the 1st (`last_reset`). |
+| Cost this month (net) | sensor, monetary, `total` | The same without VAT (the rate of each invoice, or the account's energy tax). |
+| Collected this month | sensor, monetary, `total` | What already came in from those charges: the QR payment and the paid part of each invoice (partial payments prorated). |
+| Collected this month (net) | sensor, monetary, `total` | The same without VAT. |
 
 And per connector:
 
@@ -34,6 +38,12 @@ And per connector:
 | Charging power | sensor, kW | |
 | Charging by | sensor | Customer or staff name, or the vehicle make and model; «QR» or «Unknown». Plates and card numbers are never sent. If the token was created without «Show who is charging», it only says «Occupied». |
 
+Free charges, «Card only, no charge», staff charges and what was paid with prepaid balance are not counted in the
+money entities; roaming (OCPI) charges are left out for now. An amount in a currency without an exchange rate is not
+added: its currency is listed in the `left_out_currencies` attribute. Disable the version (gross or net) you do not
+need. Every entity has its own icon, and the status icons change with the state (charging, paused, fault, offline…).
+Colours belong to each dashboard card.
+
 There are no switches or commands: the integration cannot start, stop or change anything.
 
 ## Install
@@ -42,7 +52,9 @@ There are no switches or commands: the integration cannot start, stop or change 
 2. Install the integration, either way:
    - **Download from the app:** on the same screen, **Download the integration (.zip)**. Copy the `ezdis` folder
      (inside `custom_components` in the zip) into the `config/custom_components` folder of your Home Assistant and
-     restart Home Assistant.
+     restart Home Assistant. On some installs that folder is called `homeassistant` (`homeassistant/custom_components`):
+     Home Assistant OS shows it that way in the File editor, Studio Code Server and SSH add-ons, while Samba still shows
+     `config`. It is the same folder, the one with `configuration.yaml`.
    - **Marketplace (Home Assistant 2026.11 or later) or HACS:** press the **Open your Home Assistant instance** button
      above, or add `https://github.com/EzDIS-App/Home-Assistant-EzDIS` yourself (**Settings › Marketplace › Add from
      link**; in HACS: **Custom repositories**, category *Integration*). Install «EzDIS EV chargers» and restart Home
@@ -57,9 +69,11 @@ while a vehicle is plugged in or charging on a connected charger, and every 2 mi
 or faulted. While there is activity, a change of state shows up in Home Assistant within 15 seconds; when everything is
 idle, a newly plugged-in vehicle can take up to 2 minutes to appear.
 
-The interval you choose (5 to 600 seconds, default 15) is always the minimum: choose 60 and it asks every 60 seconds
-even while charging; choose 5 and the server's 15 seconds apply while charging. With automatic adjustment off, your
-interval is used all the time. When nothing changed since the last answer the server replies `304 Not Modified` and
+The interval you choose (5 to 1800 seconds, default 15) is always the minimum: choose 60 and it asks every 60 seconds
+even while charging; choose 5 and the server's 15 seconds apply while charging. **Interval when nothing is plugged
+in** (120 to 1800 seconds, default 120) is the one used when everything is free: with 15 and 900 it asks every 15
+seconds while charging and every 15 minutes when idle. With automatic adjustment off, your interval is used all the
+time. When nothing changed since the last answer the server replies `304 Not Modified` and
 nothing is downloaded again.
 
 The kWh of a charge move as often as the charger sends readings (its sending interval, usually 10 to 60 seconds, is in
@@ -71,7 +85,7 @@ interval) and the entities become unavailable until it answers again. If the tok
 longer see the chargers, Home Assistant asks for a new token. A suspended account makes the entities unavailable
 without asking for a token.
 
-A custom **API URL** (advanced mode) must use `https://`. Plain `http://` is accepted only for `localhost` or a
+A custom **API URL** (in the collapsed **Advanced: own server** section of the setup form) must use `https://`. Plain `http://` is accepted only for `localhost` or a
 literal private IP address (a test server at home); for any other name tick **Accept unencrypted http**.
 
 ## Development
@@ -98,7 +112,12 @@ Ladestationen des Kontos.
 
 Ein Gerät pro Ladestation mit Status, **Gesamtenergie** (kWh, Summe aller Ladevorgänge, `total_increasing`, passend
 für das Energie-Dashboard), **Energie diesen Monat** (laufender Monat in der Zeitzone des Kontos, für die THG-Quote)
-und **Zählerstand** (der eigene Zähler der Ladestation, als Diagnose, nicht für Statistiken). Pro Ladepunkt:
+und **Zählerstand** (der eigene Zähler der Ladestation, als Diagnose, nicht für Statistiken). Dazu vier Geldbeträge in
+der Währung des Kontos, die am 1. wieder bei 0 beginnen: **Kosten diesen Monat** (was die bezahlten Ladevorgänge, die
+in diesem Monat begonnen haben, mit MwSt. kosten, abgerechnet oder nicht), **Kosten diesen Monat (netto)**, **Davon
+kassiert** (die QR-Zahlung und der bezahlte Teil jeder Rechnung) und **Davon kassiert (netto)**. Kostenlose
+Ladevorgänge, „Nur mit Karte, ohne Abrechnung“, Mitarbeiter und mit Guthaben Bezahltes zählen nicht; Roaming (OCPI)
+vorerst auch nicht. Pro Ladepunkt:
 **Eingesteckt**, Status des Ladepunkts, **Energie Ladevorgang**, **Kosten Ladevorgang** (vorläufig, in der Währung des
 Ladevorgangs), Ladeleistung und **Lädt gerade** (Kunde oder Mitarbeiter, oder Marke und Modell des Fahrzeugs, sonst
 „QR“ oder „Unbekannt“; Kennzeichen und Kartennummern werden nie übertragen; wurde der Token ohne „Anzeigen, wer lädt“
@@ -113,7 +132,9 @@ Es gibt keine Schalter und keine Befehle: Die Integration kann nichts starten, s
 2. Installiere die Integration auf einem der beiden Wege:
    - **Download aus der App:** Auf demselben Bildschirm **Integration herunterladen (.zip)**. Kopiere den Ordner
      `ezdis` (im ZIP unter `custom_components`) in den Ordner `config/custom_components` deines Home Assistant und
-     starte Home Assistant neu.
+     starte Home Assistant neu. Bei manchen Installationen heißt dieser Ordner `homeassistant`
+     (`homeassistant/custom_components`): Home Assistant OS zeigt ihn so in den Add-ons File editor, Studio Code
+     Server und SSH, über Samba heißt er weiter `config`. Es ist derselbe Ordner, der mit der `configuration.yaml`.
    - **Marketplace (ab Home Assistant 2026.11) oder HACS:** Drücke oben den Button **Open your Home Assistant
      instance** oder füge `https://github.com/EzDIS-App/Home-Assistant-EzDIS` selbst als Link unter **Einstellungen ›
      Marketplace** hinzu (in HACS: **Benutzerdefinierte Repositories**, Kategorie *Integration*).
@@ -128,9 +149,10 @@ Mit **Intervall automatisch anpassen** (standardmäßig an, unter **Konfiguriere
 wenn alles frei, offline oder gestört ist. Bei Aktivität siehst du eine Statusänderung in Home Assistant nach
 höchstens 15 Sekunden; ist alles frei, kann ein neu eingestecktes Fahrzeug bis zu 2 Minuten brauchen.
 
-Das Intervall, das du wählst (5 bis 600 Sekunden, Standard 15), ist immer das Minimum: Wählst du 60, wird auch beim
-Laden alle 60 Sekunden gefragt; wählst du 5, gelten beim Laden die 15 Sekunden des Servers. Ohne automatische
-Anpassung gilt dein Intervall immer. Hat sich seit der letzten Antwort nichts geändert, antwortet der Server mit
+Das Intervall, das du wählst (5 bis 1800 Sekunden, Standard 15), ist immer das Minimum: Wählst du 60, wird auch beim
+Laden alle 60 Sekunden gefragt; wählst du 5, gelten beim Laden die 15 Sekunden des Servers. **Intervall, wenn nichts
+eingesteckt ist** (120 bis 1800 Sekunden, Standard 120) gilt, wenn alles frei ist: Mit 15 und 900 wird beim Laden alle
+15 Sekunden und ohne Aktivität alle 15 Minuten gefragt. Ohne automatische Anpassung gilt dein Intervall immer. Hat sich seit der letzten Antwort nichts geändert, antwortet der Server mit
 `304 Not Modified` und es wird nichts erneut heruntergeladen.
 
 Die kWh eines Ladevorgangs steigen so oft, wie die Ladestation Messwerte sendet (das Sendeintervall, meist 10 bis
@@ -143,6 +165,6 @@ länger als 30 Minuten); ist er nicht erreichbar, wartet sie jedes Mal das Doppe
 Wird der Token widerrufen oder darf sein Benutzer die Ladestationen nicht mehr sehen, fragt Home Assistant nach einem
 neuen Token. Ein gesperrtes Konto macht die Entitäten nicht verfügbar, ohne nach einem Token zu fragen.
 
-Eine eigene **API-URL** (erweiterter Modus) muss `https://` verwenden. Einfaches `http://` geht nur mit `localhost`
+Eine eigene **API-URL** (im eingeklappten Abschnitt **Erweitert: eigener Server** des Einrichtungsformulars) muss `https://` verwenden. Einfaches `http://` geht nur mit `localhost`
 oder einer privaten IP-Adresse (ein Testserver zu Hause); für jeden anderen Namen kreuze **Unverschlüsseltes http
 akzeptieren** an.
