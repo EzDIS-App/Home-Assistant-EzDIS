@@ -1,6 +1,8 @@
 """Sensors of the chargers and of their connectors.
 
-Per charger: status, energy and money of this month and of last month. Per connector: status, charge kWh, cost, power and who is charging.
+Per charger: status, energy and money of this month and of last month, and the real cost of the energy of the charges.
+Per connector: status, charge kWh, cost, power and who is charging. Per account (when the energy cost is on): the price of
+the energy now, the spot price, the cheapest window and the last reading of the home meter.
 """
 
 from __future__ import annotations
@@ -24,7 +26,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import CHARGER_STATUSES, CONNECTOR_STATUSES, NOBODY
 from .coordinator import EzdisConfigEntry, EzdisCoordinator
-from .entity import EzdisChargerEntity, connector_ids
+from .entity import (
+    EzdisAccountEntity,
+    EzdisChargerEntity,
+    account_energy,
+    connector_ids,
+)
 
 PARALLEL_UPDATES = 0
 
@@ -122,6 +129,158 @@ LAST_MONTH_SENSORS: tuple[ChargerSensorDescription, ...] = (
 )
 
 LAST_MONTH_KEYS = frozenset(d.key for d in LAST_MONTH_SENSORS)
+
+# Real cost of the energy of the charges (contract with dynamic, fixed or time-of-use prices, and solar panels): only
+# when the account sends the «energy» block (the feature is on and the server is new enough). The values of each charger
+# come in its «energyCost» block (also read, as a fallback, on the charger itself or inside its «energy» block).
+ENERGY_COST_FIELDS: dict[str, str] = {
+    "last_session_energy_cost": "lastSessionEnergyCost",
+    "last_session_solar_energy": "lastSessionSolarKwh",
+    "month_energy_cost": "monthEnergyCost",
+    "month_energy_cost_net": "monthEnergyCostNet",
+    "month_solar_energy": "monthSolarKwh",
+}
+ENERGY_COST_MONEY_KEYS = frozenset(
+    {"last_session_energy_cost", "month_energy_cost", "month_energy_cost_net"}
+)
+# Start again at 0 on the 1st (last_reset), like the money of the month.
+ENERGY_COST_MONTH_KEYS = frozenset(
+    {"month_energy_cost", "month_energy_cost_net", "month_solar_energy"}
+)
+
+
+def _energy_cost(charger: dict[str, Any], field: str) -> float | None:
+    for block in (charger.get("energyCost"), charger, charger.get("energy")):
+        if isinstance(block, dict):
+            value = block.get(field)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                return float(value)
+    return None
+
+
+def _energy_cost_of(field: str) -> Callable[[dict[str, Any]], float | None]:
+    """Read one value of the real energy cost of the charger."""
+    return lambda charger: _energy_cost(charger, field)
+
+
+ENERGY_COST_SENSORS: tuple[ChargerSensorDescription, ...] = tuple(
+    ChargerSensorDescription(
+        key=key,
+        device_class=(
+            SensorDeviceClass.MONETARY
+            if key in ENERGY_COST_MONEY_KEYS
+            else SensorDeviceClass.ENERGY
+        ),
+        state_class=SensorStateClass.TOTAL if key in ENERGY_COST_MONTH_KEYS else None,
+        native_unit_of_measurement=(
+            None if key in ENERGY_COST_MONEY_KEYS else UnitOfEnergy.KILO_WATT_HOUR
+        ),
+        suggested_display_precision=2,
+        value=_energy_cost_of(field),
+    )
+    for key, field in ENERGY_COST_FIELDS.items()
+)
+
+
+def _number(value: Any) -> float | None:
+    return (
+        float(value)
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else None
+    )
+
+
+def _timestamp(value: Any) -> datetime | None:
+    """Parse an ISO 8601 time of the server (a time without offset is read in the time zone of Home Assistant)."""
+    if not isinstance(value, str):
+        return None
+    parsed = dt_util.parse_datetime(value)
+    return dt_util.as_utc(parsed) if parsed else None
+
+
+def _window(energy: dict[str, Any]) -> dict[str, Any]:
+    window = energy.get("cheapestWindow")
+    return window if isinstance(window, dict) else {}
+
+
+def _next_prices(energy: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the coming prices as the server sends them (only the known keys, at most two days of quarter hours)."""
+    prices = energy.get("nextPrices")
+    if not isinstance(prices, list):
+        return []
+    return [
+        {
+            "start": price.get("start"),
+            "end": price.get("end"),
+            "price_per_kwh": _number(price.get("pricePerKwh")),
+        }
+        for price in prices[:192]
+        if isinstance(price, dict)
+    ]
+
+
+def _cheapest_window_attribute(energy: dict[str, Any]) -> dict[str, Any] | None:
+    window = _window(energy)
+    if not window:
+        return None
+    return {
+        "start": window.get("start"),
+        "end": window.get("end"),
+        "avg_price_per_kwh": _number(window.get("avgPricePerKwh")),
+    }
+
+
+@dataclass(frozen=True, kw_only=True)
+class AccountSensorDescription(SensorEntityDescription):
+    """A value of the energy cost block of the account."""
+
+    value: Callable[[dict[str, Any]], Any]
+    attributes: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # Price per kWh: the unit is «<currency>/kWh».
+    price: bool = False
+
+
+ACCOUNT_SENSORS: tuple[AccountSensorDescription, ...] = (
+    # A price, not an amount: no monetary device class (Home Assistant only takes a currency, with state class total,
+    # for it). «EUR/kWh» with measurement is what the Energy dashboard takes as «entity with the current price».
+    AccountSensorDescription(
+        key="energy_price",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=4,
+        price=True,
+        value=lambda e: _number(e.get("currentPricePerKwh")),
+        attributes=lambda e: {
+            "contract_type": e.get("contractType"),
+            "zone": e.get("zone"),
+            "next_prices": _next_prices(e),
+            "cheapest_window": _cheapest_window_attribute(e),
+        },
+    ),
+    AccountSensorDescription(
+        key="spot_price",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=4,
+        price=True,
+        value=lambda e: _number(e.get("currentSpotPerKwh")),
+        attributes=lambda e: {"zone": e.get("zone")},
+    ),
+    AccountSensorDescription(
+        key="cheapest_window",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value=lambda e: _timestamp(_window(e).get("start")),
+        attributes=lambda e: {
+            "end": _window(e).get("end"),
+            "avg_price_per_kwh": _number(_window(e).get("avgPricePerKwh")),
+        },
+    ),
+    AccountSensorDescription(
+        key="site_meter_last_reading",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda e: _timestamp((e.get("siteMeter") or {}).get("lastReadingAt")),
+        attributes=lambda e: {"enabled": (e.get("siteMeter") or {}).get("enabled")},
+    ),
+)
 
 CHARGER_SENSORS: tuple[ChargerSensorDescription, ...] = (
     ChargerSensorDescription(
@@ -231,10 +390,17 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     known: set[tuple[int, int | None]] = set()
     known_last_month: set[int] = set()
+    known_energy_cost: set[int] = set()
+    account_added = False
 
     @callback
     def add_new() -> None:
+        nonlocal account_added
         entities: list[SensorEntity] = []
+        has_energy = account_energy(coordinator) is not None
+        if has_energy and not account_added:
+            account_added = True
+            entities.extend(AccountSensor(coordinator, d) for d in ACCOUNT_SENSORS)
         for charger_id, charger in (
             coordinator.data.chargers if coordinator.data else {}
         ).items():
@@ -250,6 +416,12 @@ async def async_setup_entry(
                 entities.extend(
                     ChargerSensor(coordinator, charger_id, d)
                     for d in LAST_MONTH_SENSORS
+                )
+            if has_energy and charger_id not in known_energy_cost:
+                known_energy_cost.add(charger_id)
+                entities.extend(
+                    ChargerSensor(coordinator, charger_id, d)
+                    for d in ENERGY_COST_SENSORS
                 )
             ids = connector_ids(charger)
             for connector_id in ids:
@@ -338,7 +510,11 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
         """Last month's entities are unavailable while the server does not send it (a server older than 0.6.0)."""
         if not super().available:
             return False
-        return self.entity_description.key not in LAST_MONTH_KEYS or isinstance(
+        key = self.entity_description.key
+        if key in ENERGY_COST_FIELDS:
+            # The energy cost was switched off (or the server is older again).
+            return account_energy(self.coordinator) is not None
+        return key not in LAST_MONTH_KEYS or isinstance(
             (self.charger or {}).get("lastMonth"), dict
         )
 
@@ -347,13 +523,14 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
         """Return the unit (the currency for the money sensors)."""
         key = self.entity_description.key
         if key in MONEY_KEYS:
-            block = "money"
+            currency = ((self.charger or {}).get("money") or {}).get("currency")
         elif key in LAST_MONTH_MONEY_KEYS:
-            block = "lastMonth"
+            currency = ((self.charger or {}).get("lastMonth") or {}).get("currency")
+        elif key in ENERGY_COST_MONEY_KEYS:
+            currency = (account_energy(self.coordinator) or {}).get("currency")
         else:
             return self.entity_description.native_unit_of_measurement
         # The account's currency (charges in another one are converted by the server).
-        currency = ((self.charger or {}).get(block) or {}).get("currency")
         if currency:
             self._currency = str(currency).upper()
         return self._currency
@@ -362,14 +539,18 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
     def last_reset(self) -> datetime | None:
         """Midnight of the 1st of the month in the account's time zone: the monthly totals start again from there."""
         key = self.entity_description.key
-        if key not in MONEY_KEYS and key not in LAST_MONTH_KEYS:
+        if (
+            key not in MONEY_KEYS
+            and key not in LAST_MONTH_KEYS
+            and key not in ENERGY_COST_MONTH_KEYS
+        ):
             return None
         # Before the first poll (or after a failed one) there is no data yet.
         data = self.coordinator.data
         if not data:
             return None
         account = data.account
-        if key in MONEY_KEYS:
+        if key in MONEY_KEYS or key in ENERGY_COST_MONTH_KEYS:
             return _month_start(account.get("month"), account.get("timezone"))
         if key in LAST_MONTH_KEYS:
             month = ((self.charger or {}).get("lastMonth") or {}).get("month")
@@ -396,6 +577,8 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
                 "month": account.get("month"),
                 "left_out_currencies": money.get("unconvertedCurrencies") or [],
             }
+        if key in ENERGY_COST_MONTH_KEYS:
+            return {"month": account.get("month")}
         if key in LAST_MONTH_KEYS:
             last_month = charger.get("lastMonth") or {}
             if key == "last_month_energy":
@@ -408,6 +591,47 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
                 "left_out_currencies": last_month.get("unconvertedCurrencies") or [],
             }
         return None
+
+
+class AccountSensor(EzdisAccountEntity, SensorEntity):
+    """A sensor of the account's energy cost block."""
+
+    entity_description: AccountSensorDescription
+    # The coming prices change every poll and are long: not stored in the history (they are still on the state).
+    _unrecorded_attributes = frozenset({"next_prices", "cheapest_window"})
+
+    def __init__(
+        self, coordinator: EzdisCoordinator, description: AccountSensorDescription
+    ) -> None:
+        """Initialize the sensor of the account."""
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+        self._currency: str | None = None
+
+    @property
+    def native_value(self) -> Any:
+        """Return the state of the sensor."""
+        energy = self.energy
+        return None if energy is None else self.entity_description.value(energy)
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        """Return «<currency>/kWh» for the prices."""
+        if not self.entity_description.price:
+            return self.entity_description.native_unit_of_measurement
+        currency = (self.energy or {}).get("currency")
+        if currency:
+            self._currency = str(currency).upper()
+        return f"{self._currency}/kWh" if self._currency else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the extra attributes of the state."""
+        energy = self.energy
+        attributes = self.entity_description.attributes
+        if energy is None or attributes is None:
+            return None
+        return attributes(energy)
 
 
 class ConnectorSensor(EzdisChargerEntity, SensorEntity):

@@ -1,4 +1,4 @@
-"""Small async client for the EzDIS read-only charger API."""
+"""Small async client for the EzDIS charger API (live data and the home meter)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
-from .const import LIVE_PATH
+from .const import LIVE_PATH, SITE_METER_PATH
 
 TIMEOUT: Final = aiohttp.ClientTimeout(total=20)
 
@@ -42,6 +42,10 @@ class EzdisConnectionError(EzdisError):
         self.retry_after = retry_after
         # False for answers that are not about load (a suspended account): no exponential backoff.
         self.backoff = backoff
+
+
+class EzdisRejectedError(EzdisError):
+    """The server refused the values (422): sending them again as they are does not help."""
 
 
 class EzdisAccountUnavailableError(EzdisConnectionError):
@@ -218,6 +222,40 @@ class EzdisApi:
             raise EzdisConnectionError("unexpected response")
         self._etag, self._last = etag, data
         return data
+
+    async def async_post_site_meter(self, payload: dict[str, Any]) -> None:
+        """POST /api/integrations/ev-chargers/site-meter: the last reading of the home meter (204)."""
+        headers = {
+            "Authorization": f"Bearer {self._token}",
+            "tenant-domain": self.account,
+            "Accept": "application/json",
+        }
+        try:
+            async with self._session.post(
+                f"{self.api_url}{SITE_METER_PATH}",
+                json=payload,
+                headers=headers,
+                timeout=TIMEOUT,
+            ) as response:
+                if response.status in (200, 201, 202, 204):
+                    return
+                if response.status == 401:
+                    raise EzdisAuthError("HTTP 401")
+                if response.status == 403:
+                    if await self._reason(response) == "forbidden":
+                        raise EzdisAuthError("HTTP 403")
+                    raise EzdisAccountUnavailableError("HTTP 403")
+                if response.status == 404:
+                    # A server without the home meter (older than the energy cost) or an account that is gone.
+                    raise EzdisAccountError("HTTP 404")
+                if response.status == 422:
+                    raise EzdisRejectedError("HTTP 422")
+                raise EzdisConnectionError(
+                    f"HTTP {response.status}",
+                    retry_after=parse_retry_after(response.headers.get("Retry-After")),
+                )
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise EzdisConnectionError(str(err) or type(err).__name__) from err
 
     @staticmethod
     async def _reason(response: aiohttp.ClientResponse) -> str | None:

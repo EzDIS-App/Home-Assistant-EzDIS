@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Konto EzDIS",
-        "description": "Utwórz token tylko do odczytu w aplikacji EzDIS: Ładowarki › Ustawienia › Home Assistant. Wpisz adres, którym otwierasz aplikację.",
+        "description": "Utwórz token w aplikacji EzDIS: Ładowarki › Ustawienia › Home Assistant. Odczytuje ładowarki, a jeśli skonfigurujesz licznik domu, wysyła też jego odczyty; nie może niczego uruchomić, zatrzymać ani zmienić. Wpisz adres, którym otwierasz aplikację.",
         "data": {
           "account": "Adres konta",
-          "token": "Token tylko do odczytu"
+          "token": "Token integracji"
         },
         "data_description": {
           "account": "Na przykład firma.ezdis.net"
@@ -26,14 +26,14 @@
         "title": "Nowy token dla {account}",
         "description": "Token został odwołany lub nie ma już dostępu. Utwórz nowy w Ładowarki › Ustawienia › Home Assistant.",
         "data": {
-          "token": "Token tylko do odczytu"
+          "token": "Token integracji"
         }
       },
       "reconfigure": {
         "title": "Zmień konfigurację {account}",
         "description": "Zmień token lub serwer tego konta. Adresu konta nie można zmienić: aby użyć innego konta, dodaj integrację ponownie.",
         "data": {
-          "token": "Token tylko do odczytu"
+          "token": "Token integracji"
         },
         "data_description": {
           "token": "Zostaw puste, aby zachować obecny token."
@@ -76,8 +76,34 @@
           "scan_interval": "Od 5 do 1800 sekund. Zawsze minimum, także podczas ładowania.",
           "adaptive_interval": "Około 15 s, gdy pojazd jest podłączony lub się ładuje, oraz interwał poniżej, gdy wszystko jest wolne. Interwał powyżej jest zawsze minimum. Wyłączone: zawsze interwał powyżej.",
           "idle_scan_interval": "Od 120 do 1800 sekund (domyślnie 120). Działa z automatycznym dopasowaniem, gdy nic nie jest podłączone; przy 900 zapytanie idzie co 15 minut bez aktywności, a podczas ładowania nadal krótko."
+        },
+        "sections": {
+          "site_meter": {
+            "name": "Licznik domu (opcjonalnie)",
+            "description": "Do kosztu każdego ładowania z panelami słonecznymi: Home Assistant co minutę wysyła do EzDIS moc sieci domu. Wybierz czujnik mocy ze znakiem (+ pobór, − oddawanie, jak P1 z HomeWizard lub DSMR) albo jeden dla poboru i jeden dla oddawania. Zamiast nich mogą być też liczniki energii (kWh).",
+            "data": {
+              "grid_power": "Moc sieci (ze znakiem)",
+              "grid_import_power": "Moc pobierana z sieci",
+              "grid_export_power": "Moc oddawana do sieci",
+              "grid_import_energy": "Energia pobrana (licznik)",
+              "grid_export_energy": "Energia oddana (licznik)",
+              "solar_power": "Produkcja słoneczna (opcjonalnie)",
+              "invert_sign": "Odwróć znak",
+              "chargers": "Ładowarki"
+            },
+            "data_description": {
+              "grid_power": "Dodatnia, gdy dom pobiera energię z sieci, ujemna, gdy oddaje.",
+              "grid_import_energy": "Tylko bez czujnika mocy: licznik poboru, w kWh lub Wh.",
+              "invert_sign": "Zaznacz, jeśli czujnik jest ujemny, gdy dom pobiera energię z sieci.",
+              "chargers": "Ładowarki za tym licznikiem. Puste: wszystkie."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "site_meter_no_grid": "Wybierz też czujnik sieci: sama produkcja słoneczna nie mówi, ile ładowarki biorą z sieci.",
+      "site_meter_grid_twice": "Wybierz moc sieci ze znakiem albo czujniki poboru i oddawania, nie oba naraz."
     }
   },
   "entity": {
@@ -87,6 +113,9 @@
       },
       "plugged_connector": {
         "name": "Złącze {connector} podłączone"
+      },
+      "cheap_now": {
+        "name": "Tania godzina teraz"
       }
     },
     "sensor": {
@@ -197,6 +226,33 @@
       },
       "last_month_collected_net": {
         "name": "Już pobrano za zeszły miesiąc (netto)"
+      },
+      "energy_price": {
+        "name": "Cena energii teraz"
+      },
+      "spot_price": {
+        "name": "Cena spot teraz"
+      },
+      "cheapest_window": {
+        "name": "Najtańsze okno"
+      },
+      "site_meter_last_reading": {
+        "name": "Licznik domu: ostatni odczyt"
+      },
+      "last_session_energy_cost": {
+        "name": "Koszt energii ostatniego ładowania"
+      },
+      "last_session_solar_energy": {
+        "name": "Energia słoneczna ostatniego ładowania"
+      },
+      "month_energy_cost": {
+        "name": "Koszt energii w tym miesiącu"
+      },
+      "month_energy_cost_net": {
+        "name": "Koszt energii w tym miesiącu (netto)"
+      },
+      "month_solar_energy": {
+        "name": "Energia słoneczna w tym miesiącu"
       }
     }
   },

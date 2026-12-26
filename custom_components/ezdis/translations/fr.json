@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Compte EzDIS",
-        "description": "Créez un jeton en lecture seule dans l'application EzDIS : Bornes › Paramètres › Home Assistant. Saisissez l'adresse avec laquelle vous ouvrez l'application.",
+        "description": "Créez un jeton dans l'application EzDIS : Bornes › Paramètres › Home Assistant. Il lit les bornes et, si vous configurez le compteur de la maison, envoie aussi ses mesures ; il ne peut rien démarrer, arrêter ni modifier. Saisissez l'adresse avec laquelle vous ouvrez l'application.",
         "data": {
           "account": "Adresse du compte",
-          "token": "Jeton en lecture seule"
+          "token": "Jeton de l'intégration"
         },
         "data_description": {
           "account": "Par exemple entreprise.ezdis.net"
@@ -26,14 +26,14 @@
         "title": "Nouveau jeton pour {account}",
         "description": "Le jeton a été révoqué ou n'a plus accès. Créez-en un nouveau dans Bornes › Paramètres › Home Assistant.",
         "data": {
-          "token": "Jeton en lecture seule"
+          "token": "Jeton de l'intégration"
         }
       },
       "reconfigure": {
         "title": "Reconfigurer {account}",
         "description": "Modifiez le jeton ou le serveur de ce compte. L’adresse du compte ne peut pas changer : pour utiliser un autre compte, ajoutez à nouveau l’intégration.",
         "data": {
-          "token": "Jeton en lecture seule"
+          "token": "Jeton de l'intégration"
         },
         "data_description": {
           "token": "Laissez vide pour garder le jeton actuel."
@@ -76,8 +76,34 @@
           "scan_interval": "De 5 à 1800 secondes. Toujours le minimum, même pendant la charge.",
           "adaptive_interval": "Environ 15 s tant qu'un véhicule est branché ou charge, et l'intervalle ci-dessous quand tout est libre. L'intervalle ci-dessus est toujours le minimum. Désactivé : l'intervalle ci-dessus en permanence.",
           "idle_scan_interval": "De 120 à 1800 secondes (120 par défaut). Utilisé avec l'ajustement automatique quand rien n'est branché ; avec 900, la demande se fait toutes les 15 minutes sans activité et reste courte pendant la charge."
+        },
+        "sections": {
+          "site_meter": {
+            "name": "Compteur de la maison (facultatif)",
+            "description": "Pour le coût de chaque charge avec des panneaux solaires : Home Assistant envoie à EzDIS la puissance réseau de la maison chaque minute. Choisissez un capteur de puissance signé (+ soutirage, − injection, comme le P1 de HomeWizard ou DSMR) ou un capteur de soutirage et un d'injection. Des compteurs d'énergie (kWh) conviennent aussi à la place.",
+            "data": {
+              "grid_power": "Puissance réseau (signée)",
+              "grid_import_power": "Puissance soutirée du réseau",
+              "grid_export_power": "Puissance injectée dans le réseau",
+              "grid_import_energy": "Énergie soutirée (compteur)",
+              "grid_export_energy": "Énergie injectée (compteur)",
+              "solar_power": "Production solaire (facultatif)",
+              "invert_sign": "Inverser le signe",
+              "chargers": "Bornes"
+            },
+            "data_description": {
+              "grid_power": "Positive quand la maison prend de l'énergie au réseau, négative quand elle injecte.",
+              "grid_import_energy": "Seulement sans capteur de puissance : l'index de soutirage du compteur, en kWh ou Wh.",
+              "invert_sign": "À cocher si le capteur est négatif quand la maison prend de l'énergie au réseau.",
+              "chargers": "Les bornes derrière ce compteur. Vide : toutes."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "site_meter_no_grid": "Choisissez aussi un capteur réseau : la production solaire seule ne dit pas ce que les bornes prennent au réseau.",
+      "site_meter_grid_twice": "Choisissez soit la puissance réseau signée, soit les capteurs de soutirage et d'injection, pas les deux."
     }
   },
   "entity": {
@@ -87,6 +113,9 @@
       },
       "plugged_connector": {
         "name": "Prise {connector} branchée"
+      },
+      "cheap_now": {
+        "name": "Heure bon marché maintenant"
       }
     },
     "sensor": {
@@ -197,6 +226,33 @@
       },
       "last_month_collected_net": {
         "name": "Déjà encaissé du mois dernier (HT)"
+      },
+      "energy_price": {
+        "name": "Prix de l'énergie maintenant"
+      },
+      "spot_price": {
+        "name": "Prix spot maintenant"
+      },
+      "cheapest_window": {
+        "name": "Créneau le moins cher"
+      },
+      "site_meter_last_reading": {
+        "name": "Compteur de la maison : dernière mesure"
+      },
+      "last_session_energy_cost": {
+        "name": "Coût de l'énergie de la dernière charge"
+      },
+      "last_session_solar_energy": {
+        "name": "Énergie solaire de la dernière charge"
+      },
+      "month_energy_cost": {
+        "name": "Coût de l'énergie ce mois-ci"
+      },
+      "month_energy_cost_net": {
+        "name": "Coût de l'énergie ce mois-ci (HT)"
+      },
+      "month_solar_energy": {
+        "name": "Énergie solaire ce mois-ci"
       }
     }
   },

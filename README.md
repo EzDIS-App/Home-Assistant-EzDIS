@@ -7,8 +7,9 @@
 
 [![Open your Home Assistant instance and open a repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=EzDIS-App&repository=Home-Assistant-EzDIS&category=integration)
 
-Read-only live data of the EV chargers of an EzDIS or EzGYM account in Home Assistant. One request brings every
-charger of the account.
+Live data of the EV chargers of an EzDIS or EzGYM account in Home Assistant. One request brings every charger of the
+account. Optionally, Home Assistant also sends the readings of the home meter (grid power, solar) for the real cost of
+the energy of each charge.
 
 [Deutsch weiter unten](#deutsch)
 
@@ -46,7 +47,9 @@ added: its currency is listed in the `left_out_currencies` attribute. Disable th
 need. Every entity has its own icon, and the status icons change with the state (charging, paused, fault, offline…).
 Colours belong to each dashboard card.
 
-There are no switches or commands: the integration cannot start, stop or change anything.
+There are no switches or commands: the integration cannot start, stop or change anything on the chargers. The only
+thing it sends is the home meter, if you set it up (**Configure › Home meter**): every minute the last value of the grid
+power sensor (with sign, or import and export, or energy counters) and optionally the solar production.
 
 ## Install
 
@@ -149,8 +152,9 @@ Issues and suggestions: [GitHub issues](https://github.com/EzDIS-App/Home-Assist
 
 ## Deutsch
 
-Live-Daten der Ladestationen eines EzDIS- oder EzGYM-Kontos in Home Assistant, nur lesend. Eine Abfrage liefert alle
-Ladestationen des Kontos.
+Live-Daten der Ladestationen eines EzDIS- oder EzGYM-Kontos in Home Assistant. Eine Abfrage liefert alle
+Ladestationen des Kontos. Auf Wunsch schickt Home Assistant auch die Messwerte des Hauszählers (Netzleistung, Solar)
+für die echten Stromkosten jedes Ladevorgangs.
 
 ### Was du bekommst
 
@@ -169,7 +173,10 @@ Ladevorgangs), Ladeleistung und **Lädt gerade** (Kunde oder Mitarbeiter, oder M
 „QR“ oder „Unbekannt“; Kennzeichen und Kartennummern werden nie übertragen; wurde der Token ohne „Anzeigen, wer lädt“
 erstellt, steht dort nur „Belegt“).
 
-Es gibt keine Schalter und keine Befehle: Die Integration kann nichts starten, stoppen oder ändern.
+Es gibt keine Schalter und keine Befehle: Die Integration kann an den Ladestationen nichts starten, stoppen oder
+ändern. Sie schickt nur den Hauszähler, wenn du ihn einrichtest (**Konfigurieren › Hauszähler**): jede Minute den
+letzten Wert des Netzleistungssensors (mit Vorzeichen, Bezug und Einspeisung oder Zählerstände) und auf Wunsch die
+Solarproduktion.
 
 ### Installation
 

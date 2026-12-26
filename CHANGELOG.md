@@ -3,6 +3,32 @@
 Versions follow [semantic versioning](https://semver.org/). The tag of each release is the `version` of
 `custom_components/ezdis/manifest.json`.
 
+## 0.7.0
+
+Needs the EzDIS server with the energy cost of the charges. With an older one, or with the energy cost switched off,
+the new entities are not created and the home meter just waits (one warning in the log).
+
+### Added
+
+- **Home meter** (Configure › «Home meter», optional): choose the grid power sensor of the house (with sign, + import
+  / − export, like the P1 meter of HomeWizard or DSMR; or one for import and one for export; or energy counters in kWh)
+  and optionally the solar production. Home Assistant sends the last value to EzDIS every minute (a big change at once,
+  never more often than every 30 s), in W and kWh whatever the sensor's unit, with «Invert sign» for meters that count
+  the other way and a choice of chargers (all by default). An unavailable sensor sends nothing; network errors back off
+  (30 s up to 15 minutes) without slowing down the chargers' data. The chosen chargers go to the server only in the
+  first reading after they change.
+- With the energy cost on, a device of the account with **Energy price now** (`EUR/kWh`, attributes `next_prices` and
+  `cheapest_window`), **Spot price now**, **Cheapest window** (start, with the end and the average price),
+  **Cheap hour now** (on inside the cheapest window) and **Home meter: last reading** (diagnostic).
+- Per charger: **Energy cost of last charge**, **Solar energy of last charge**, **Energy cost this month**, **Energy
+  cost this month (net)** and **Solar energy this month** (`total`, `last_reset` at the 1st of the month).
+- Diagnostics show which home meter sensors were chosen (not their entity ids) and the state of the sender.
+
+### Changed
+
+- The token is no longer called «read-only»: it reads the chargers and, with the home meter set up, also sends its
+  readings. It still cannot start, stop or change anything.
+
 ## 0.6.0
 
 Needs the EzDIS server of 2026-12-20 or later. With an older one the new entities are simply not created (they appear

@@ -12,6 +12,12 @@
         "state": {
           "off": "mdi:power-plug-off"
         }
+      },
+      "cheap_now": {
+        "default": "mdi:piggy-bank-outline",
+        "state": {
+          "off": "mdi:clock-outline"
+        }
       }
     },
     "sensor": {
@@ -119,6 +125,33 @@
       },
       "last_month_collected_net": {
         "default": "mdi:cash-check"
+      },
+      "energy_price": {
+        "default": "mdi:cash-clock"
+      },
+      "spot_price": {
+        "default": "mdi:chart-line"
+      },
+      "cheapest_window": {
+        "default": "mdi:clock-check-outline"
+      },
+      "site_meter_last_reading": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
+      "last_session_energy_cost": {
+        "default": "mdi:cash"
+      },
+      "last_session_solar_energy": {
+        "default": "mdi:solar-power"
+      },
+      "month_energy_cost": {
+        "default": "mdi:cash-multiple"
+      },
+      "month_energy_cost_net": {
+        "default": "mdi:cash-multiple"
+      },
+      "month_solar_energy": {
+        "default": "mdi:solar-power"
       }
     }
   }

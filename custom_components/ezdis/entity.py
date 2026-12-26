@@ -1,10 +1,10 @@
-"""Base entity: one device per charger."""
+"""Base entities: one device per charger, and one for the account (energy prices)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -77,6 +77,43 @@ class EzdisChargerEntity(CoordinatorEntity[EzdisCoordinator]):
         if not super().available or self.charger is None:
             return False
         return self.connector_id is None or self.connector is not None
+
+
+class EzdisAccountEntity(CoordinatorEntity[EzdisCoordinator]):
+    """An entity of the account: the energy cost block («energy»), on a device of the account."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: EzdisCoordinator, key: str) -> None:
+        """Initialize the unique id, the name and the device of the account."""
+        super().__init__(coordinator)
+        account = coordinator.config_entry.unique_id or coordinator.api.account
+        self._attr_unique_id = f"{account}_{key}"
+        self._attr_translation_key = key
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, account)},
+            name=coordinator.api.account,
+            manufacturer="EzDIS",
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url=f"https://{coordinator.api.account}/evChargers",
+        )
+
+    @property
+    def energy(self) -> dict[str, Any] | None:
+        """Return the energy cost block of the account in the last poll (None when the server does not send it)."""
+        return account_energy(self.coordinator)
+
+    @property
+    def available(self) -> bool:
+        """Return true while the server sends the energy cost block."""
+        return super().available and self.energy is not None
+
+
+def account_energy(coordinator: EzdisCoordinator) -> dict[str, Any] | None:
+    """Return the energy cost block of the account, if the server sends it (feature on and a new enough server)."""
+    data = coordinator.data
+    energy = data.account.get("energy") if data else None
+    return energy if isinstance(energy, dict) else None
 
 
 def connector_ids(charger: dict[str, Any]) -> list[int]:

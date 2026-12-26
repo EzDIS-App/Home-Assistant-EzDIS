@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "EzDIS account",
-        "description": "Create a read-only token in the EzDIS app: Chargers › Settings › Home Assistant. Enter the address you use to open the app.",
+        "description": "Create a token in the EzDIS app: Chargers › Settings › Home Assistant. It reads the chargers and, if you set up the home meter, also sends its readings; it cannot start, stop or change anything. Enter the address you use to open the app.",
         "data": {
           "account": "Account address",
-          "token": "Read-only token"
+          "token": "Integration token"
         },
         "data_description": {
           "account": "For example company.ezdis.net"
@@ -26,14 +26,14 @@
         "title": "New token for {account}",
         "description": "The token was revoked or no longer has access. Create a new one in Chargers › Settings › Home Assistant.",
         "data": {
-          "token": "Read-only token"
+          "token": "Integration token"
         }
       },
       "reconfigure": {
         "title": "Reconfigure {account}",
         "description": "Change the token or the server of this account. The account address cannot change: to use another account, add the integration again.",
         "data": {
-          "token": "Read-only token"
+          "token": "Integration token"
         },
         "data_description": {
           "token": "Leave it empty to keep the current token."
@@ -76,8 +76,34 @@
           "scan_interval": "5 to 1800 seconds. Always the minimum, also while charging.",
           "adaptive_interval": "About 15 s while a vehicle is plugged in or charging, the idle interval below when everything is free. The interval above is always the minimum. Off: the interval above all the time.",
           "idle_scan_interval": "120 to 1800 seconds (default 120). Used with automatic adjustment when nothing is plugged in; for example 900 asks every 15 minutes while idle and keeps the short interval while charging."
+        },
+        "sections": {
+          "site_meter": {
+            "name": "Home meter (optional)",
+            "description": "For the cost of each charge with solar panels: Home Assistant sends the grid power of the house to EzDIS every minute. Choose one power sensor with sign (+ import, − export, like the P1 meter of HomeWizard or DSMR) or one for import and one for export. Energy counters (kWh) also work instead.",
+            "data": {
+              "grid_power": "Grid power (with sign)",
+              "grid_import_power": "Grid import power",
+              "grid_export_power": "Grid export power",
+              "grid_import_energy": "Grid import energy (counter)",
+              "grid_export_energy": "Grid export energy (counter)",
+              "solar_power": "Solar production (optional)",
+              "invert_sign": "Invert sign",
+              "chargers": "Chargers"
+            },
+            "data_description": {
+              "grid_power": "Positive while the house takes energy from the grid, negative while it feeds in.",
+              "grid_import_energy": "Only if there is no power sensor: the import counter of the meter, in kWh or Wh.",
+              "invert_sign": "Tick it if the sensor is negative while the house takes energy from the grid.",
+              "chargers": "The chargers behind this meter. Leave it empty for all of them."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "site_meter_no_grid": "Choose a grid sensor too: the solar production alone does not tell what the chargers take from the grid.",
+      "site_meter_grid_twice": "Choose either the grid power with sign or the import and export sensors, not both."
     }
   },
   "entity": {
@@ -87,6 +113,9 @@
       },
       "plugged_connector": {
         "name": "Connector {connector} plugged in"
+      },
+      "cheap_now": {
+        "name": "Cheap hour now"
       }
     },
     "sensor": {
@@ -197,6 +226,33 @@
       },
       "last_month_collected_net": {
         "name": "Collected last month (net)"
+      },
+      "energy_price": {
+        "name": "Energy price now"
+      },
+      "spot_price": {
+        "name": "Spot price now"
+      },
+      "cheapest_window": {
+        "name": "Cheapest window"
+      },
+      "site_meter_last_reading": {
+        "name": "Home meter: last reading"
+      },
+      "last_session_energy_cost": {
+        "name": "Energy cost of last charge"
+      },
+      "last_session_solar_energy": {
+        "name": "Solar energy of last charge"
+      },
+      "month_energy_cost": {
+        "name": "Energy cost this month"
+      },
+      "month_energy_cost_net": {
+        "name": "Energy cost this month (net)"
+      },
+      "month_solar_energy": {
+        "name": "Solar energy this month"
       }
     }
   },

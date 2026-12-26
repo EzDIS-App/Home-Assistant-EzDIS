@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Cuenta de EzDIS",
-        "description": "Crear un token de solo lectura en la app de EzDIS: Cargadores › Ajustes › Home Assistant. Escribir la dirección con la que se abre la app.",
+        "description": "Crear un token en la app de EzDIS: Cargadores › Ajustes › Home Assistant. Lee los cargadores y, si se configura el medidor de la casa, también manda sus lecturas; no puede iniciar, detener ni cambiar nada. Escribir la dirección con la que se abre la app.",
         "data": {
           "account": "Dirección de la cuenta",
-          "token": "Token de solo lectura"
+          "token": "Token de la integración"
         },
         "data_description": {
           "account": "Por ejemplo empresa.ezdis.net"
@@ -26,14 +26,14 @@
         "title": "Token nuevo para {account}",
         "description": "El token se revocó o ya no tiene acceso. Crear uno nuevo en Cargadores › Ajustes › Home Assistant.",
         "data": {
-          "token": "Token de solo lectura"
+          "token": "Token de la integración"
         }
       },
       "reconfigure": {
         "title": "Reconfigurar {account}",
         "description": "Cambiar el token o el servidor de esta cuenta. La dirección de la cuenta no se puede cambiar: para usar otra cuenta, agregar la integración de nuevo.",
         "data": {
-          "token": "Token de solo lectura"
+          "token": "Token de la integración"
         },
         "data_description": {
           "token": "Dejar vacío para conservar el token actual."
@@ -76,8 +76,34 @@
           "scan_interval": "De 5 a 1800 segundos. Siempre es el mínimo, también mientras carga.",
           "adaptive_interval": "Unos 15 s mientras hay un vehículo enchufado o cargando, y el intervalo de abajo cuando todo está libre. El intervalo de arriba es siempre el mínimo. Apagado: siempre el intervalo de arriba.",
           "idle_scan_interval": "De 120 a 1800 segundos (120 por defecto). Vale con el ajuste automático cuando no hay nada enchufado; con 900 consulta cada 15 minutos sin actividad y sigue con el intervalo corto mientras carga."
+        },
+        "sections": {
+          "site_meter": {
+            "name": "Medidor de la casa (opcional)",
+            "description": "Para el costo de cada carga con paneles solares: Home Assistant le manda a EzDIS la potencia de red de la casa cada minuto. Elegí un sensor de potencia con signo (+ importa, − exporta, como el P1 de HomeWizard o DSMR) o uno de importación y otro de exportación. También sirven contadores de energía (kWh) en su lugar.",
+            "data": {
+              "grid_power": "Potencia de red (con signo)",
+              "grid_import_power": "Potencia importada de la red",
+              "grid_export_power": "Potencia exportada a la red",
+              "grid_import_energy": "Energía importada (contador)",
+              "grid_export_energy": "Energía exportada (contador)",
+              "solar_power": "Producción solar (opcional)",
+              "invert_sign": "Invertir signo",
+              "chargers": "Cargadores"
+            },
+            "data_description": {
+              "grid_power": "Positiva mientras la casa toma energía de la red, negativa mientras inyecta.",
+              "grid_import_energy": "Solo si no hay sensor de potencia: el contador de importación del medidor, en kWh o Wh.",
+              "invert_sign": "Marcalo si el sensor da negativo mientras la casa toma energía de la red.",
+              "chargers": "Los cargadores que están detrás de este medidor. Vacío: todos."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "site_meter_no_grid": "Elegí también un sensor de red: con la producción solar sola no se sabe cuánto toman los cargadores de la red.",
+      "site_meter_grid_twice": "Elegí la potencia de red con signo o los sensores de importación y exportación, no los dos."
     }
   },
   "entity": {
@@ -87,6 +113,9 @@
       },
       "plugged_connector": {
         "name": "Toma {connector} enchufada"
+      },
+      "cheap_now": {
+        "name": "Hora barata ahora"
       }
     },
     "sensor": {
@@ -197,6 +226,33 @@
       },
       "last_month_collected_net": {
         "name": "Ya cobrado del mes pasado (neto)"
+      },
+      "energy_price": {
+        "name": "Precio de la energía ahora"
+      },
+      "spot_price": {
+        "name": "Precio spot ahora"
+      },
+      "cheapest_window": {
+        "name": "Ventana más barata"
+      },
+      "site_meter_last_reading": {
+        "name": "Medidor de la casa: última lectura"
+      },
+      "last_session_energy_cost": {
+        "name": "Costo de energía de la última carga"
+      },
+      "last_session_solar_energy": {
+        "name": "Energía solar de la última carga"
+      },
+      "month_energy_cost": {
+        "name": "Costo de energía del mes"
+      },
+      "month_energy_cost_net": {
+        "name": "Costo de energía del mes (neto)"
+      },
+      "month_solar_energy": {
+        "name": "Energía solar del mes"
       }
     }
   },

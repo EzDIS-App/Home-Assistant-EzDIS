@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "EzDIS-Konto",
-        "description": "Erstelle in der EzDIS-App einen Nur-Lese-Token: Ladestationen › Einstellungen › Home Assistant. Gib die Adresse ein, mit der du die App öffnest.",
+        "description": "Erstelle in der EzDIS-App einen Token: Ladestationen › Einstellungen › Home Assistant. Er liest die Ladestationen und schickt, wenn du den Hauszähler einrichtest, auch dessen Messwerte; starten, stoppen oder ändern kann er nichts. Gib die Adresse ein, mit der du die App öffnest.",
         "data": {
           "account": "Kontoadresse",
-          "token": "Nur-Lese-Token"
+          "token": "Token der Integration"
         },
         "data_description": {
           "account": "Zum Beispiel firma.ezdis.net"
@@ -26,14 +26,14 @@
         "title": "Neuer Token für {account}",
         "description": "Der Token wurde widerrufen oder hat keinen Zugriff mehr. Erstelle einen neuen unter Ladestationen › Einstellungen › Home Assistant.",
         "data": {
-          "token": "Nur-Lese-Token"
+          "token": "Token der Integration"
         }
       },
       "reconfigure": {
         "title": "{account} neu konfigurieren",
         "description": "Ändere den Token oder den Server dieses Kontos. Die Kontoadresse lässt sich nicht ändern: Für ein anderes Konto füge die Integration erneut hinzu.",
         "data": {
-          "token": "Nur-Lese-Token"
+          "token": "Token der Integration"
         },
         "data_description": {
           "token": "Leer lassen, um den aktuellen Token zu behalten."
@@ -76,8 +76,34 @@
           "scan_interval": "5 bis 1800 Sekunden. Immer das Minimum, auch beim Laden.",
           "adaptive_interval": "Etwa 15 s, solange ein Fahrzeug eingesteckt ist oder lädt, und das Intervall unten, wenn alles frei ist. Das Intervall oben ist immer das Minimum. Aus: immer das Intervall oben.",
           "idle_scan_interval": "120 bis 1800 Sekunden (Standard 120). Gilt mit automatischer Anpassung, wenn nichts eingesteckt ist; mit 900 wird ohne Aktivität alle 15 Minuten gefragt und beim Laden weiter im kurzen Intervall."
+        },
+        "sections": {
+          "site_meter": {
+            "name": "Hauszähler (optional)",
+            "description": "Für die Kosten jedes Ladevorgangs mit Solaranlage: Home Assistant schickt EzDIS jede Minute die Netzleistung des Hauses. Wähle einen Leistungssensor mit Vorzeichen (+ Bezug, − Einspeisung, wie der P1-Zähler von HomeWizard oder DSMR) oder je einen für Bezug und Einspeisung. Energiezähler (kWh) gehen stattdessen auch.",
+            "data": {
+              "grid_power": "Netzleistung (mit Vorzeichen)",
+              "grid_import_power": "Netzbezug (Leistung)",
+              "grid_export_power": "Einspeisung (Leistung)",
+              "grid_import_energy": "Netzbezug (Zählerstand)",
+              "grid_export_energy": "Einspeisung (Zählerstand)",
+              "solar_power": "Solarproduktion (optional)",
+              "invert_sign": "Vorzeichen umkehren",
+              "chargers": "Ladestationen"
+            },
+            "data_description": {
+              "grid_power": "Positiv, solange das Haus Strom aus dem Netz bezieht, negativ bei Einspeisung.",
+              "grid_import_energy": "Nur ohne Leistungssensor: der Bezugszähler des Zählers, in kWh oder Wh.",
+              "invert_sign": "Ankreuzen, wenn der Sensor bei Netzbezug negativ ist.",
+              "chargers": "Die Ladestationen hinter diesem Zähler. Leer: alle."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "site_meter_no_grid": "Wähle auch einen Netzsensor: Die Solarproduktion allein sagt nicht, was die Ladestationen aus dem Netz beziehen.",
+      "site_meter_grid_twice": "Wähle entweder die Netzleistung mit Vorzeichen oder die Sensoren für Bezug und Einspeisung, nicht beides."
     }
   },
   "entity": {
@@ -87,6 +113,9 @@
       },
       "plugged_connector": {
         "name": "Ladepunkt {connector} eingesteckt"
+      },
+      "cheap_now": {
+        "name": "Günstige Stunde jetzt"
       }
     },
     "sensor": {
@@ -197,6 +226,33 @@
       },
       "last_month_collected_net": {
         "name": "Davon kassiert letzten Monat (netto)"
+      },
+      "energy_price": {
+        "name": "Strompreis jetzt"
+      },
+      "spot_price": {
+        "name": "Spotpreis jetzt"
+      },
+      "cheapest_window": {
+        "name": "Günstigstes Zeitfenster"
+      },
+      "site_meter_last_reading": {
+        "name": "Hauszähler: letzte Messung"
+      },
+      "last_session_energy_cost": {
+        "name": "Stromkosten letzter Ladevorgang"
+      },
+      "last_session_solar_energy": {
+        "name": "Solarenergie letzter Ladevorgang"
+      },
+      "month_energy_cost": {
+        "name": "Stromkosten diesen Monat"
+      },
+      "month_energy_cost_net": {
+        "name": "Stromkosten diesen Monat (netto)"
+      },
+      "month_solar_energy": {
+        "name": "Solarenergie diesen Monat"
       }
     }
   },

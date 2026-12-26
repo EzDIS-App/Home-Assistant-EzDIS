@@ -1,10 +1,11 @@
-"""Config flow: account address + read-only token, reauth, reconfigure and polling interval."""
+"""Config flow: account address + integration token, reauth, reconfigure, polling interval and the home meter."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
 
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -16,9 +17,15 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -45,8 +52,18 @@ from .const import (
     CONF_ADAPTIVE,
     CONF_ALLOW_HTTP,
     CONF_API_URL,
+    CONF_CHARGERS,
+    CONF_CHARGERS_SENT,
+    CONF_GRID_EXPORT_ENERGY,
+    CONF_GRID_EXPORT_POWER,
+    CONF_GRID_IMPORT_ENERGY,
+    CONF_GRID_IMPORT_POWER,
+    CONF_GRID_POWER,
     CONF_IDLE_SCAN_INTERVAL,
+    CONF_INVERT_SIGN,
     CONF_SCAN_INTERVAL,
+    CONF_SITE_METER,
+    CONF_SOLAR_POWER,
     CONF_TOKEN,
     DEFAULT_IDLE_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
@@ -55,6 +72,7 @@ from .const import (
     MIN_IDLE_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
+from .site_meter import FIELDS as SITE_METER_FIELDS, GRID_OPTIONS
 
 TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
@@ -205,6 +223,9 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
                 data = {CONF_ACCOUNT: account, CONF_TOKEN: token}
                 if api_url:
                     data[CONF_API_URL] = api_url
+                # What the home meter last told the server about its chargers.
+                if CONF_CHARGERS_SENT in entry.data:
+                    data[CONF_CHARGERS_SENT] = entry.data[CONF_CHARGERS_SENT]
                 return self.async_update_reload_and_abort(entry, data=data)
 
         current_url: str | None = entry.data.get(CONF_API_URL)
@@ -242,19 +263,75 @@ def _seconds(minimum: int) -> NumberSelector:
     )
 
 
+POWER_SELECTOR = EntitySelector(
+    EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.POWER)
+)
+ENERGY_SELECTOR = EntitySelector(
+    EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.ENERGY)
+)
+SITE_METER_SELECTORS: dict[str, EntitySelector] = {
+    CONF_GRID_POWER: POWER_SELECTOR,
+    CONF_GRID_IMPORT_POWER: POWER_SELECTOR,
+    CONF_GRID_EXPORT_POWER: POWER_SELECTOR,
+    CONF_GRID_IMPORT_ENERGY: ENERGY_SELECTOR,
+    CONF_GRID_EXPORT_ENERGY: ENERGY_SELECTOR,
+    CONF_SOLAR_POWER: POWER_SELECTOR,
+}
+
+
+def _suggested(key: str, value: Any) -> vol.Optional:
+    """Return an optional field prefilled with value (a suggested value, so it can be emptied)."""
+    if value in (None, "", []):
+        return vol.Optional(key)
+    return vol.Optional(key, description={"suggested_value": value})
+
+
+def site_meter_from(
+    values: Mapping[str, Any],
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Return the home meter options of the form (None: not used) and the error, if any."""
+    sensors = {
+        key: str(values[key]).strip()
+        for key in SITE_METER_FIELDS
+        if isinstance(values.get(key), str) and values[key].strip()
+    }
+    if not sensors:
+        return None, None
+    if sensors.keys().isdisjoint(GRID_OPTIONS):
+        # The solar production alone does not tell what the chargers take from the grid.
+        return None, "site_meter_no_grid"
+    if CONF_GRID_POWER in sensors and (
+        CONF_GRID_IMPORT_POWER in sensors or CONF_GRID_EXPORT_POWER in sensors
+    ):
+        return None, "site_meter_grid_twice"
+    chargers = sorted({int(charger) for charger in values.get(CONF_CHARGERS) or []})
+    return {
+        **sensors,
+        CONF_INVERT_SIGN: bool(values.get(CONF_INVERT_SIGN, False)),
+        CONF_CHARGERS: chargers,
+    }, None
+
+
 class EzdisOptionsFlow(OptionsFlowWithReload):
     """How often to ask (seconds): the minimum, automatic adjustment and the interval when nothing is plugged in.
 
-    Saving reloads the entry, so the new interval applies at once.
+    A collapsed section sets up the home meter: the grid power of the house (one sensor with sign or one for import
+    and one for export, or energy counters instead), the solar production, «invert sign» and the chargers it applies
+    to (none chosen: all). Saving reloads the entry, so the new options apply at once.
     """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show and save the polling options."""
+        """Show and save the polling and home meter options."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                data={
+            meter_input = user_input.get(CONF_SITE_METER) or {}
+            meter, error = site_meter_from(meter_input)
+            if error:
+                errors["base"] = error
+            else:
+                data: dict[str, Any] = {
                     CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
                     CONF_ADAPTIVE: bool(user_input.get(CONF_ADAPTIVE, True)),
                     CONF_IDLE_SCAN_INTERVAL: int(
@@ -263,8 +340,13 @@ class EzdisOptionsFlow(OptionsFlowWithReload):
                         )
                     ),
                 }
-            )
-        options = self.config_entry.options
+                if meter:
+                    data[CONF_SITE_METER] = meter
+                return self.async_create_entry(data=data)
+        options = dict(self.config_entry.options)
+        if user_input is not None:
+            options.update(user_input)
+        meter_values: Mapping[str, Any] = options.get(CONF_SITE_METER) or {}
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -282,6 +364,51 @@ class EzdisOptionsFlow(OptionsFlowWithReload):
                             CONF_IDLE_SCAN_INTERVAL, DEFAULT_IDLE_SCAN_INTERVAL
                         ),
                     ): _seconds(MIN_IDLE_SCAN_INTERVAL),
+                    vol.Optional(CONF_SITE_METER): self._site_meter_section(
+                        meter_values, expanded=bool(errors)
+                    ),
                 }
             ),
+            errors=errors,
         )
+
+    def _site_meter_section(
+        self, values: Mapping[str, Any], *, expanded: bool
+    ) -> section:
+        """Build the collapsed «home meter» section, prefilled with the saved sensors."""
+        fields: dict[Any, Any] = {
+            _suggested(key, values.get(key)): selector
+            for key, selector in SITE_METER_SELECTORS.items()
+        }
+        fields[
+            vol.Optional(
+                CONF_INVERT_SIGN, default=bool(values.get(CONF_INVERT_SIGN, False))
+            )
+        ] = BooleanSelector()
+        chargers = self._charger_options(values.get(CONF_CHARGERS) or [])
+        if chargers:
+            fields[
+                _suggested(
+                    CONF_CHARGERS,
+                    [str(charger) for charger in values.get(CONF_CHARGERS) or []],
+                )
+            ] = SelectSelector(
+                SelectSelectorConfig(
+                    options=chargers, multiple=True, mode=SelectSelectorMode.DROPDOWN
+                )
+            )
+        configured = any(values.get(key) for key in SITE_METER_FIELDS)
+        return section(vol.Schema(fields), {"collapsed": not (configured or expanded)})
+
+    def _charger_options(self, saved: list[Any]) -> list[SelectOptionDict]:
+        """Return the chargers of the last poll (and those already chosen, if they are not in it anymore)."""
+        names: dict[str, str] = {}
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        data = getattr(coordinator, "data", None)
+        for charger_id, charger in (data.chargers if data else {}).items():
+            names[str(charger_id)] = str(charger.get("name") or f"#{charger_id}")
+        for charger_id in saved:
+            names.setdefault(str(charger_id), f"#{charger_id}")
+        return [
+            SelectOptionDict(value=value, label=label) for value, label in names.items()
+        ]

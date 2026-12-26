@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -30,6 +30,9 @@ from .const import (
     MAX_BACKOFF,
     MAX_SUGGESTED_INTERVAL,
 )
+
+if TYPE_CHECKING:
+    from .site_meter import SiteMeterPusher
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +81,8 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
         self.api = api
         # Consecutive failed polls, for the backoff (also shown in the diagnostics).
         self.failures = 0
+        # Sender of the home meter, when it is set up in the options (its own timer, see site_meter.py).
+        self.site_meter: SiteMeterPusher | None = None
 
     def interval_for(self, data: dict[str, Any]) -> int:
         """Seconds until the next poll after a good answer.
@@ -163,4 +168,10 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
             for charger in data.get("chargers", [])
             if isinstance(charger, dict) and "id" in charger
         }
-        return EzdisData(account=data.get("account") or {}, chargers=chargers)
+        account = dict(data.get("account") or {})
+        # The energy cost block belongs to the account; accept it next to «account» too.
+        if not isinstance(account.get("energy"), dict) and isinstance(
+            data.get("energy"), dict
+        ):
+            account["energy"] = data["energy"]
+        return EzdisData(account=account, chargers=chargers)
