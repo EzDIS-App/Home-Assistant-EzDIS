@@ -1,2 +1,4 @@
 # The oldest Home Assistant of hacs.json («homeassistant»). Change both together.
 pytest-homeassistant-custom-component==0.13.298
+# That Home Assistant uses aiodns 3.5, which fails with pycares 5 when the tests start.
+pycares==4.11.0
