@@ -7,7 +7,7 @@ from email.utils import parsedate_to_datetime
 import ipaddress
 import re
 from typing import Any, Final
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 import aiohttp
 
@@ -72,13 +72,25 @@ def parse_retry_after(value: str | None) -> float | None:
     return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
+def _split_url(url: str) -> SplitResult | None:
+    """Split a typed address; None when it is malformed («https://[::1», a port out of range)."""
+    try:
+        parts = urlsplit(url.strip())
+        _ = parts.port  # Only checked when it is read.
+    except ValueError:
+        return None
+    return parts
+
+
 def is_secure_api_url(url: str) -> bool:
     """https://, or http:// only to localhost or a literal loopback/private IP address (a test server at home).
 
     A name like «nas.local» or «proxy-dev» can resolve anywhere, so plain http to it needs the explicit
     «accept unencrypted http» box (allows_plain_http).
     """
-    parts = urlsplit(url.strip())
+    parts = _split_url(url)
+    if parts is None:
+        return False
     if parts.scheme == "https" and parts.hostname:
         return True
     if parts.scheme != "http" or not parts.hostname:
@@ -95,8 +107,8 @@ def is_secure_api_url(url: str) -> bool:
 
 def allows_plain_http(url: str) -> bool:
     """With «accept unencrypted http» any http:// address with a host is allowed."""
-    parts = urlsplit(url.strip())
-    return parts.scheme == "http" and bool(parts.hostname)
+    parts = _split_url(url)
+    return parts is not None and parts.scheme == "http" and bool(parts.hostname)
 
 
 def normalize_account(value: str) -> str:

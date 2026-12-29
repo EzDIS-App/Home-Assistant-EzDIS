@@ -30,8 +30,10 @@ from homeassistant.core import (
     State,
     callback,
 )
+from homeassistant.helpers.entity_registry import EventEntityRegistryUpdatedData
 from homeassistant.helpers.event import (
     async_call_later,
+    async_track_entity_registry_updated_event,
     async_track_state_change_event,
     async_track_time_interval,
 )
@@ -55,6 +57,7 @@ from .const import (
     CONF_GRID_IMPORT_POWER,
     CONF_GRID_POWER,
     CONF_INVERT_SIGN,
+    CONF_SITE_METER,
     CONF_SOLAR_POWER,
     SITE_METER_CHANGE_W,
     SITE_METER_INTERVAL,
@@ -184,6 +187,7 @@ class SiteMeterPusher:
         self._last_grid: float | None = None
         self._task: asyncio.Task[None] | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
+        self._sensor_unsubs: list[CALLBACK_TYPE] = []
         self._later: CALLBACK_TYPE | None = None
 
     @callback
@@ -197,12 +201,50 @@ class SiteMeterPusher:
                 name="ezdis home meter",
             )
         )
-        self._unsubs.append(
-            async_track_state_change_event(
-                self.hass, site_meter_entities(self.config), self._async_changed
-            )
-        )
+        self._track_sensors()
         self._request_send()
+
+    @callback
+    def _track_sensors(self) -> None:
+        """Listen to the values and the entity ids of the chosen sensors."""
+        self._untrack_sensors()
+        entities = site_meter_entities(self.config)
+        self._sensor_unsubs = [
+            async_track_state_change_event(self.hass, entities, self._async_changed),
+            async_track_entity_registry_updated_event(
+                self.hass, entities, self._async_renamed
+            ),
+        ]
+
+    @callback
+    def _untrack_sensors(self) -> None:
+        for unsub in self._sensor_unsubs:
+            unsub()
+        self._sensor_unsubs = []
+
+    @callback
+    def _async_renamed(self, event: Event[EventEntityRegistryUpdatedData]) -> None:
+        """Follow a sensor whose entity id changed (the options keep the entity id) and tell when it was removed."""
+        data = event.data
+        if data["action"] == "remove":
+            _LOGGER.warning(
+                "Home meter: the sensor %s was removed, so its readings are no longer sent; choose another one under"
+                " Configure",
+                data["entity_id"],
+            )
+            return
+        if data["action"] != "update" or "entity_id" not in data["changes"]:
+            return
+        old, new = data["changes"]["entity_id"], data["entity_id"]
+        meter = {
+            key: new if value == old else value for key, value in self.config.items()
+        }
+        # Without reloading the entry: another sensor renamed meanwhile would be missed.
+        self.config = meter
+        self._track_sensors()
+        self.hass.config_entries.async_update_entry(
+            self.entry, options={**self.entry.options, CONF_SITE_METER: meter}
+        )
 
     @callback
     def async_stop(self) -> None:
@@ -210,6 +252,7 @@ class SiteMeterPusher:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        self._untrack_sensors()
         self._cancel_later()
         if self._task is not None and not self._task.done():
             self._task.cancel()
@@ -247,7 +290,7 @@ class SiteMeterPusher:
 
     @callback
     def _schedule(self, when: datetime) -> None:
-        """One pending retry at a time (the earliest wins)."""
+        """Keep one pending retry at a time: the one already waiting stays."""
         if self._later is not None:
             return
         delay = max((when - dt_util.utcnow()).total_seconds(), 0.0)

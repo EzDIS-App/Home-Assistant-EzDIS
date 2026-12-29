@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "EzDIS account",
-        "description": "Create a token in the EzDIS app: Chargers › Settings › Home Assistant. It reads the chargers and, if you set up the home meter, also sends its readings; it cannot start, stop or change anything. Enter the address you use to open the app.",
+        "description": "Create a token in the EzDIS app: EV Chargers › General settings › Home Assistant. It reads the chargers and, if you set up the home meter, also sends its readings; it cannot start, stop or change anything. Enter the address you use to open the app.",
         "data": {
           "account": "Account address",
           "token": "Integration token"
         },
         "data_description": {
-          "account": "For example company.ezdis.net"
+          "account": "For example company.ezdis.net",
+          "token": "The one created in the app. It is shown only once: if it was lost, create another."
         },
         "sections": {
           "advanced": {
@@ -18,15 +19,22 @@
             "data": {
               "api_url": "API URL",
               "allow_insecure_http": "Accept unencrypted http"
+            },
+            "data_description": {
+              "api_url": "Address of your own server, with https://.",
+              "allow_insecure_http": "Only for a server on the home network: the token travels unencrypted."
             }
           }
         }
       },
       "reauth_confirm": {
         "title": "New token for {account}",
-        "description": "The token was revoked or no longer has access. Create a new one in Chargers › Settings › Home Assistant.",
+        "description": "The token was revoked or no longer has access. Create a new one in EV Chargers › General settings › Home Assistant.",
         "data": {
           "token": "Integration token"
+        },
+        "data_description": {
+          "token": "The one created in the app. It is shown only once: if it was lost, create another."
         }
       },
       "reconfigure": {
@@ -45,6 +53,10 @@
             "data": {
               "api_url": "API URL",
               "allow_insecure_http": "Accept unencrypted http"
+            },
+            "data_description": {
+              "api_url": "Address of your own server, with https://.",
+              "allow_insecure_http": "Only for a server on the home network: the token travels unencrypted."
             }
           }
         }
@@ -103,7 +115,8 @@
     },
     "error": {
       "site_meter_no_grid": "Choose a grid sensor too: the solar production alone does not tell what the chargers take from the grid.",
-      "site_meter_grid_twice": "Choose either the grid power with sign or the import and export sensors, not both."
+      "site_meter_grid_twice": "Choose either the grid power with sign or the import and export sensors, not both.",
+      "site_meter_only_export": "Choose the import sensor too: what the house feeds in does not tell what the chargers take from the grid."
     }
   },
   "entity": {

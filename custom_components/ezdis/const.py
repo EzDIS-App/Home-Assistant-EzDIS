@@ -24,6 +24,8 @@ MIN_IDLE_SCAN_INTERVAL: Final = 120
 MAX_SUGGESTED_INTERVAL: Final = 1800
 # Backoff when the service is busy or down (429/5xx/timeouts) and sends no Retry-After.
 MAX_BACKOFF: Final = 300
+# How often to ask again for an account that is suspended or does not exist.
+ACCOUNT_RETRY_INTERVAL: Final = 900
 
 LIVE_PATH: Final = "/api/integrations/ev-chargers/live"
 SITE_METER_PATH: Final = "/api/integrations/ev-chargers/site-meter"

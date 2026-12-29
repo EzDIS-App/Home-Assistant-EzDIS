@@ -32,6 +32,9 @@ TO_REDACT = {
     "location",
 }
 
+# In the answer of the server «account» is a block (time zone, month, energy cost): its domain is hidden by «domain».
+DATA_TO_REDACT = TO_REDACT - {CONF_ACCOUNT}
+
 
 def _site_meter(entry: EzdisConfigEntry) -> dict[str, Any] | None:
     """Return the home meter options without the entity ids (they often name the house or a person)."""
@@ -71,7 +74,7 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": coordinator.last_update_success,
             "consecutive_failures": coordinator.failures,
         },
-        "data": async_redact_data(asdict(coordinator.data), TO_REDACT)
+        "data": async_redact_data(asdict(coordinator.data), DATA_TO_REDACT)
         if coordinator.data
         else None,
     }

@@ -14,6 +14,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+import pytest
 from pytest_homeassistant_custom_component.common import (
     mock_restore_cache_with_extra_data,
 )
@@ -677,3 +678,50 @@ def test_every_language_has_the_same_texts() -> None:
             keys(json.loads((root / "translations" / f"{language}.json").read_text()))
             == strings
         ), language
+
+
+@pytest.mark.parametrize(
+    ("time_zone", "last_reset"),
+    [
+        ("America/Montevideo", "2026-12-01T00:00:00-03:00"),
+        ("../etc/passwd", "2026-12-01T00:00:00+00:00"),
+        ("Nowhere/City", "2026-12-01T00:00:00+00:00"),
+        (None, "2026-12-01T00:00:00+00:00"),
+    ],
+)
+async def test_the_month_starts_in_the_time_zone_of_the_account(  # noqa: PLR0917
+    hass: HomeAssistant, aioclient_mock, mock_entry, live, time_zone, last_reset
+) -> None:
+    # Read in the executor (never in the event loop); an unknown time zone does not break the poll.
+    live["account"].update(month="2026-12", timezone=time_zone)
+    await setup(hass, aioclient_mock, mock_entry, live)
+    assert state(hass, "sensor", "7_month_cost").attributes["last_reset"] == last_reset
+
+
+async def test_a_charger_deleted_and_restored_gets_its_entities_back(
+    hass: HomeAssistant, aioclient_mock, mock_entry, live
+) -> None:
+    await setup(hass, aioclient_mock, mock_entry, live)
+    entities, devices = er.async_get(hass), dr.async_get(hass)
+
+    def unique_ids() -> set[str]:
+        return {
+            entity.unique_id
+            for entity in er.async_entries_for_config_entry(
+                entities, mock_entry.entry_id
+            )
+        }
+
+    before = unique_ids()
+    empty = {**live, "chargers": []}
+    await refresh(hass, aioclient_mock, mock_entry, json=empty)
+    for device in dr.async_entries_for_config_entry(devices, mock_entry.entry_id):
+        if (DOMAIN, f"{ACCOUNT}_7") in device.identifiers:
+            devices.async_remove_device(device.id)
+    await hass.async_block_till_done()
+    assert unique_ids() < before
+    await refresh(hass, aioclient_mock, mock_entry, json=empty)
+    await refresh(hass, aioclient_mock, mock_entry, json=live)
+
+    assert unique_ids() == before
+    assert state(hass, "sensor", "7_status").state == "charging"

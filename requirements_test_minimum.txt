@@ -1,0 +1,2 @@
+# The oldest Home Assistant of hacs.json («homeassistant»). Change both together.
+pytest-homeassistant-custom-component==0.13.298

@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "Compte EzDIS",
-        "description": "Créez un jeton dans l'application EzDIS : Bornes › Paramètres › Home Assistant. Il lit les bornes et, si vous configurez le compteur de la maison, envoie aussi ses mesures ; il ne peut rien démarrer, arrêter ni modifier. Saisissez l'adresse avec laquelle vous ouvrez l'application.",
+        "description": "Créez un jeton dans l'application EzDIS : Bornes de recharge › Réglages généraux › Home Assistant. Il lit les bornes et, si vous configurez le compteur de la maison, envoie aussi ses mesures ; il ne peut rien démarrer, arrêter ni modifier. Saisissez l'adresse avec laquelle vous ouvrez l'application.",
         "data": {
           "account": "Adresse du compte",
           "token": "Jeton de l'intégration"
         },
         "data_description": {
-          "account": "Par exemple entreprise.ezdis.net"
+          "account": "Par exemple entreprise.ezdis.net",
+          "token": "Celui créé dans l'application. Il n'est affiché qu'une fois : s'il est perdu, créez-en un autre."
         },
         "sections": {
           "advanced": {
@@ -18,15 +19,22 @@
             "data": {
               "api_url": "URL de l’API",
               "allow_insecure_http": "Accepter http non chiffré"
+            },
+            "data_description": {
+              "api_url": "Adresse de votre propre serveur, avec https://.",
+              "allow_insecure_http": "Uniquement pour un serveur sur le réseau de la maison : le jeton circule sans chiffrement."
             }
           }
         }
       },
       "reauth_confirm": {
         "title": "Nouveau jeton pour {account}",
-        "description": "Le jeton a été révoqué ou n'a plus accès. Créez-en un nouveau dans Bornes › Paramètres › Home Assistant.",
+        "description": "Le jeton a été révoqué ou n'a plus accès. Créez-en un nouveau dans Bornes de recharge › Réglages généraux › Home Assistant.",
         "data": {
           "token": "Jeton de l'intégration"
+        },
+        "data_description": {
+          "token": "Celui créé dans l'application. Il n'est affiché qu'une fois : s'il est perdu, créez-en un autre."
         }
       },
       "reconfigure": {
@@ -45,6 +53,10 @@
             "data": {
               "api_url": "URL de l’API",
               "allow_insecure_http": "Accepter http non chiffré"
+            },
+            "data_description": {
+              "api_url": "Adresse de votre propre serveur, avec https://.",
+              "allow_insecure_http": "Uniquement pour un serveur sur le réseau de la maison : le jeton circule sans chiffrement."
             }
           }
         }
@@ -55,7 +67,7 @@
       "invalid_account": "Aucun compte avec cette adresse.",
       "cannot_connect": "Connexion impossible. Vérifiez l'adresse et réessayez.",
       "account_unavailable": "Le compte est suspendu ou indisponible pour le moment.",
-      "insecure_url": "Utilisez https://. http:// simple ne fonctionne qu'avec localhost ou une adresse IP privée, ou en cochant «Accepter http non chiffré»."
+      "insecure_url": "Utilisez https://. http:// simple ne fonctionne qu'avec localhost ou une adresse IP privée, ou en cochant « Accepter http non chiffré »."
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré.",
@@ -103,7 +115,8 @@
     },
     "error": {
       "site_meter_no_grid": "Choisissez aussi un capteur réseau : la production solaire seule ne dit pas ce que les bornes prennent au réseau.",
-      "site_meter_grid_twice": "Choisissez soit la puissance réseau signée, soit les capteurs de soutirage et d'injection, pas les deux."
+      "site_meter_grid_twice": "Choisissez soit la puissance réseau signée, soit les capteurs de soutirage et d'injection, pas les deux.",
+      "site_meter_only_export": "Choisissez aussi le capteur d'importation : ce que la maison injecte ne dit pas ce que les bornes prennent au réseau."
     }
   },
   "entity": {

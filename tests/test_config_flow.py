@@ -211,12 +211,24 @@ async def test_a_custom_api_url_must_be_https_unless_it_is_local(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     assert ADVANCED in result["data_schema"].schema
-    for url in ("http://api.example.com", "http://nas.local", "http://proxy-dev"):
+    for url in (
+        "http://api.example.com",
+        "http://nas.local",
+        "http://proxy-dev",
+        "https://[::1",
+        "https://api.example.com:99999",
+    ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
             {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN, ADVANCED: {CONF_API_URL: url}},
         )
-        assert result["errors"] == {CONF_API_URL: "insecure_url"}, url
+        assert result["errors"] == {"base": "insecure_url"}, url
+        # The section stays open with what was typed.
+        schema = result["data_schema"].schema
+        advanced = schema[next(key for key in schema if key == ADVANCED)]
+        assert advanced.options["collapsed"] is False
+        typed = next(key for key in advanced.schema.schema if key == CONF_API_URL)
+        assert typed.description == {"suggested_value": url}
     assert aioclient_mock.call_count == 0
 
     # «Accept unencrypted http» lets a home name through, never another scheme.
@@ -228,7 +240,7 @@ async def test_a_custom_api_url_must_be_https_unless_it_is_local(
             ADVANCED: {CONF_API_URL: "ftp://nas.local", CONF_ALLOW_HTTP: True},
         },
     )
-    assert result["errors"] == {CONF_API_URL: "insecure_url"}
+    assert result["errors"] == {"base": "insecure_url"}
     aioclient_mock.get(
         "http://nas.local:8080/api/integrations/ev-chargers/live", json=live
     )
@@ -260,6 +272,8 @@ async def test_a_custom_api_url_must_be_https_unless_it_is_local(
         "http://8.8.8.8",
         "ftp://api.example.com",
         "api.example.com",
+        "https://[::1",
+        "http://192.168.1.20:99999",
     ):
         assert not is_secure_api_url(url), url
 
@@ -407,7 +421,7 @@ async def test_reconfigure_sets_and_removes_an_own_server(
 @pytest.mark.parametrize(
     ("advanced", "kwargs", "errors"),
     [
-        ({CONF_API_URL: "http://nas.local"}, {}, {CONF_API_URL: "insecure_url"}),
+        ({CONF_API_URL: "http://nas.local"}, {}, {"base": "insecure_url"}),
         ({}, {"status": 401}, {"base": "invalid_auth"}),
     ],
 )
@@ -423,3 +437,48 @@ async def test_reconfigure_errors_keep_the_form(  # noqa: PLR0917
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == errors
     assert mock_entry.data == {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN}
+
+
+async def test_a_form_left_open_does_not_block_another_one(
+    hass: HomeAssistant, aioclient_mock, live
+) -> None:
+    aioclient_mock.get(URL, status=401)
+    first = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    first = await hass.config_entries.flow.async_configure(
+        first["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN}
+    )
+    assert first["errors"] == {"base": "invalid_auth"}
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(URL, json=live)
+    second = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    # The token was copied with a line break in the middle.
+    second = await hass.config_entries.flow.async_configure(
+        second["flow_id"],
+        {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: f" {TOKEN[:10]}\n{TOKEN[10:]} "},
+    )
+    assert second["type"] is FlowResultType.CREATE_ENTRY
+    assert second["data"][CONF_TOKEN] == TOKEN
+
+
+async def test_a_rejected_token_can_be_corrected_in_the_same_form(
+    hass: HomeAssistant, aioclient_mock, live
+) -> None:
+    aioclient_mock.get(URL, status=401)
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    flow = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: "wrong"}
+    )
+    assert flow["type"] is FlowResultType.FORM
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(URL, json=live)
+    flow = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {CONF_ACCOUNT: ACCOUNT, CONF_TOKEN: TOKEN}
+    )
+    assert flow["type"] is FlowResultType.CREATE_ENTRY

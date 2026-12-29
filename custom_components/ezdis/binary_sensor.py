@@ -18,8 +18,10 @@ from .coordinator import EzdisConfigEntry, EzdisCoordinator
 from .entity import (
     EzdisAccountEntity,
     EzdisChargerEntity,
+    account_device_deleted,
     account_energy,
     connector_ids,
+    deleted_chargers,
 )
 
 PARALLEL_UPDATES = 0
@@ -39,6 +41,10 @@ async def async_setup_entry(
     def add_new() -> None:
         nonlocal account_added
         entities: list[BinarySensorEntity] = []
+        deleted = deleted_chargers(coordinator, {charger_id for charger_id, _ in known})
+        known.difference_update([key for key in known if key[0] in deleted])
+        if account_added and account_device_deleted(coordinator):
+            account_added = False
         if not account_added and account_energy(coordinator) is not None:
             account_added = True
             entities.append(CheapNowSensor(coordinator))

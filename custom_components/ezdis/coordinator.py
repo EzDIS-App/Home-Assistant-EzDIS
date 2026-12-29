@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, timedelta, tzinfo
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     EzdisAccountError,
@@ -21,6 +22,7 @@ from .api import (
     EzdisError,
 )
 from .const import (
+    ACCOUNT_RETRY_INTERVAL,
     CONF_ADAPTIVE,
     CONF_IDLE_SCAN_INTERVAL,
     CONF_SCAN_INTERVAL,
@@ -81,6 +83,8 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
         self.api = api
         # Consecutive failed polls, for the backoff (also shown in the diagnostics).
         self.failures = 0
+        # Time zone of the account (start of the months): loaded here because reading it from disk blocks the event loop.
+        self.time_zone: tzinfo = UTC
         # Sender of the home meter, when it is set up in the options (its own timer, see site_meter.py).
         self.site_meter: SiteMeterPusher | None = None
 
@@ -123,7 +127,10 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
             retry_after = err.retry_after
             if retry_after is not None:
                 # A broken or hostile Retry-After never stops the polling for more than 30 minutes.
-                retry_after = min(retry_after, MAX_SUGGESTED_INTERVAL)
+                # «0» or a date in the past would poll again at once, without a pause: never sooner than the chosen interval.
+                retry_after = min(
+                    max(retry_after, self.user_interval), MAX_SUGGESTED_INTERVAL
+                )
             elif err.backoff:
                 # Busy or down without Retry-After: twice the chosen interval each time, up to MAX_BACKOFF, and never
                 # sooner than the interval already in use (an idle account keeps its 2 minutes).
@@ -134,8 +141,14 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
                 )
                 retry_after = max(
                     current,
-                    min(self.user_interval * 2 ** (self.failures - 1), MAX_BACKOFF),
+                    min(
+                        self.user_interval * 2 ** min(self.failures - 1, 10),
+                        MAX_BACKOFF,
+                    ),
                 )
+            else:
+                # A suspended account does not come back in seconds.
+                retry_after = ACCOUNT_RETRY_INTERVAL
             if isinstance(err, EzdisAccountUnavailableError):
                 raise UpdateFailed(
                     translation_domain=DOMAIN,
@@ -154,6 +167,7 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
                 translation_domain=DOMAIN,
                 translation_key="account_not_found",
                 translation_placeholders={"account": self.api.account},
+                retry_after=ACCOUNT_RETRY_INTERVAL,
             ) from err
         except EzdisError as err:
             raise UpdateFailed(
@@ -174,4 +188,14 @@ class EzdisCoordinator(DataUpdateCoordinator[EzdisData]):
             data.get("energy"), dict
         ):
             account["energy"] = data["energy"]
+        self.time_zone = await self._async_time_zone(account.get("timezone"))
         return EzdisData(account=account, chargers=chargers)
+
+    async def _async_time_zone(self, name: Any) -> tzinfo:
+        """Return the time zone called name, or UTC when it is missing or unknown."""
+        if not isinstance(name, str) or not name:
+            return UTC
+        try:
+            return await dt_util.async_get_time_zone(name) or UTC
+        except ValueError:  # Not a name of a time zone («../x»).
+            return UTC

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, tzinfo
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -29,8 +29,10 @@ from .coordinator import EzdisConfigEntry, EzdisCoordinator
 from .entity import (
     EzdisAccountEntity,
     EzdisChargerEntity,
+    account_device_deleted,
     account_energy,
     connector_ids,
+    deleted_chargers,
 )
 
 PARALLEL_UPDATES = 0
@@ -75,11 +77,10 @@ def _last_month_of(key: str) -> Callable[[dict[str, Any]], float | None]:
     return lambda charger: _last_month(charger, key)
 
 
-def _month_start(month: Any, timezone: Any) -> datetime | None:
+def _month_start(month: Any, zone: tzinfo) -> datetime | None:
     """Midnight of the 1st of a «YYYY-MM» month in the account's time zone."""
     try:
         year, number = (int(part) for part in str(month).split("-", 1))
-        zone = dt_util.get_time_zone(str(timezone or "")) or dt_util.UTC
         return datetime(year, number, 1, tzinfo=zone)
     except (TypeError, ValueError):
         return None
@@ -369,7 +370,8 @@ CONNECTOR_SENSORS: tuple[ConnectorSensorDescription, ...] = (
         value=lambda conn, s, c: (
             float(s["powerKw"])
             if s and s.get("powerKw") is not None
-            else (None if s else 0.0)
+            # Offline, nobody knows; online and without a charge, 0.
+            else (None if s or c.get("online") is False else 0.0)
         ),
     ),
     ConnectorSensorDescription(
@@ -397,6 +399,12 @@ async def async_setup_entry(
     def add_new() -> None:
         nonlocal account_added
         entities: list[SensorEntity] = []
+        deleted = deleted_chargers(coordinator, {charger_id for charger_id, _ in known})
+        known.difference_update([key for key in known if key[0] in deleted])
+        known_last_month.difference_update(deleted)
+        known_energy_cost.difference_update(deleted)
+        if account_added and account_device_deleted(coordinator):
+            account_added = False
         has_energy = account_energy(coordinator) is not None
         if has_energy and not account_added:
             account_added = True
@@ -551,10 +559,10 @@ class ChargerSensor(EzdisChargerEntity, RestoreSensor):
             return None
         account = data.account
         if key in MONEY_KEYS or key in ENERGY_COST_MONTH_KEYS:
-            return _month_start(account.get("month"), account.get("timezone"))
+            return _month_start(account.get("month"), self.coordinator.time_zone)
         if key in LAST_MONTH_KEYS:
             month = ((self.charger or {}).get("lastMonth") or {}).get("month")
-            return _month_start(month, account.get("timezone"))
+            return _month_start(month, self.coordinator.time_zone)
         return None
 
     @property

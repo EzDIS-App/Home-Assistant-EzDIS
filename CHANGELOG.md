@@ -3,6 +3,39 @@
 Versions follow [semantic versioning](https://semver.org/). The tag of each release is the `version` of
 `custom_components/ezdis/manifest.json`.
 
+## 0.7.1
+
+### Fixed
+
+- Own server: a rejected address keeps the section open, with what was typed and the error in sight. A malformed
+  address (`https://[::1`, a port out of range) shows that error instead of «Unknown error».
+- Diagnostics show the account block of the answer (time zone, month, energy cost); only its domain is hidden.
+- The time zone of the account is read outside the event loop.
+- A setup form left open no longer blocks adding the same account again, and a token pasted with a line break works.
+- A charger deleted and later restored in the account gets its entities back without restarting Home Assistant.
+- «Try again in 0 seconds» from the server no longer makes the integration ask without a pause: it always waits at
+  least the chosen interval. A suspended or missing account is asked every 15 minutes, not every few seconds.
+- Renaming the grid or solar sensor in Home Assistant no longer stops the home meter: the options follow the new name.
+  If you renamed it before this version, choose it again under **Configure › Home meter**.
+- Removing the chosen sensor leaves a warning in the log, and choosing only an export sensor is no longer accepted: the
+  cost needs what the house takes from the grid.
+- An old device can be deleted while the account cannot be read, and the account device comes back if the energy cost is
+  switched off and on again.
+- **Charging power** is unknown, not 0, while the charger is offline.
+- An empty address or token shows its error without asking the server.
+- Every field of the setup form explains what to enter.
+- The app menu in the setup texts has its current name: **EV Chargers › General settings › Home Assistant**.
+
+Fixed on the EzDIS server, for every version of the integration: **Cheap hour now** stays on until the window ends (it
+went off after 15 minutes) and is unknown when every hour costs the same, and a deleted charger that is still chosen for
+the home meter no longer stops its readings. **Charging power** is unknown, not the last value, when the charger goes offline
+during a charge.
+
+### Changed
+
+- Minimum Home Assistant version raised to 2025.12.0: `UpdateFailed(retry_after=...)` does not exist before it.
+- The integration is in the default HACS store: no custom repository needed.
+
 ## 0.7.0
 
 Needs the EzDIS server with the energy cost of the charges. With an older one, or with the energy cost switched off,

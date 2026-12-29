@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "Konto EzDIS",
-        "description": "Utwórz token w aplikacji EzDIS: Ładowarki › Ustawienia › Home Assistant. Odczytuje ładowarki, a jeśli skonfigurujesz licznik domu, wysyła też jego odczyty; nie może niczego uruchomić, zatrzymać ani zmienić. Wpisz adres, którym otwierasz aplikację.",
+        "description": "Utwórz token w aplikacji EzDIS: Ładowarki EV › Ustawienia ogólne › Home Assistant. Odczytuje ładowarki, a jeśli skonfigurujesz licznik domu, wysyła też jego odczyty; nie może niczego uruchomić, zatrzymać ani zmienić. Wpisz adres, którym otwierasz aplikację.",
         "data": {
           "account": "Adres konta",
           "token": "Token integracji"
         },
         "data_description": {
-          "account": "Na przykład firma.ezdis.net"
+          "account": "Na przykład firma.ezdis.net",
+          "token": "Utworzony w aplikacji. Jest pokazywany tylko raz: jeśli zginął, utwórz nowy."
         },
         "sections": {
           "advanced": {
@@ -18,15 +19,22 @@
             "data": {
               "api_url": "Adres URL API",
               "allow_insecure_http": "Akceptuj nieszyfrowane http"
+            },
+            "data_description": {
+              "api_url": "Adres własnego serwera, z https://.",
+              "allow_insecure_http": "Tylko dla serwera w sieci domowej: token jest przesyłany bez szyfrowania."
             }
           }
         }
       },
       "reauth_confirm": {
         "title": "Nowy token dla {account}",
-        "description": "Token został odwołany lub nie ma już dostępu. Utwórz nowy w Ładowarki › Ustawienia › Home Assistant.",
+        "description": "Token został odwołany lub nie ma już dostępu. Utwórz nowy w Ładowarki EV › Ustawienia ogólne › Home Assistant.",
         "data": {
           "token": "Token integracji"
+        },
+        "data_description": {
+          "token": "Utworzony w aplikacji. Jest pokazywany tylko raz: jeśli zginął, utwórz nowy."
         }
       },
       "reconfigure": {
@@ -45,6 +53,10 @@
             "data": {
               "api_url": "Adres URL API",
               "allow_insecure_http": "Akceptuj nieszyfrowane http"
+            },
+            "data_description": {
+              "api_url": "Adres własnego serwera, z https://.",
+              "allow_insecure_http": "Tylko dla serwera w sieci domowej: token jest przesyłany bez szyfrowania."
             }
           }
         }
@@ -103,7 +115,8 @@
     },
     "error": {
       "site_meter_no_grid": "Wybierz też czujnik sieci: sama produkcja słoneczna nie mówi, ile ładowarki biorą z sieci.",
-      "site_meter_grid_twice": "Wybierz moc sieci ze znakiem albo czujniki poboru i oddawania, nie oba naraz."
+      "site_meter_grid_twice": "Wybierz moc sieci ze znakiem albo czujniki poboru i oddawania, nie oba naraz.",
+      "site_meter_only_export": "Wybierz też czujnik poboru: energia oddawana do sieci nie mówi, ile z sieci pobierają ładowarki."
     }
   },
   "entity": {

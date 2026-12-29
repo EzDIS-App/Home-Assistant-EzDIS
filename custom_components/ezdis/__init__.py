@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -51,6 +52,9 @@ async def async_remove_config_entry_device(
 
     A charger that still comes in the answer cannot be deleted: it would come back at the next poll.
     """
+    if entry.state is not ConfigEntryState.LOADED:
+        # Nothing was read (revoked token, suspended account): a charger still in the account comes back once it loads.
+        return True
     coordinator = entry.runtime_data
     account = entry.unique_id or coordinator.api.account
     current = {f"{account}_{charger_id}" for charger_id in coordinator.data.chargers}

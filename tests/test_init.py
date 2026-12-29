@@ -150,6 +150,9 @@ async def test_diagnostics_hide_the_token_the_account_and_people(
         "last_update_success": True,
         "consecutive_failures": 0,
     }
+    # The block «account» of the answer helps to find a problem: only its domain is hidden.
+    assert diagnostics["data"]["account"]["domain"] == "**REDACTED**"
+    assert diagnostics["data"]["account"]["month"] == live["account"]["month"]
     charger = diagnostics["data"]["chargers"][7]
     assert charger["model"] == "KC-P30"
     assert charger["connectors"][0]["session"]["holder"]["type"] == "client"

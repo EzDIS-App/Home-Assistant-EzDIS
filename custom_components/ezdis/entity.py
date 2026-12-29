@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -123,3 +124,40 @@ def connector_ids(charger: dict[str, Any]) -> list[int]:
         for c in charger.get("connectors") or []
         if "connectorId" in c
     ]
+
+
+def _device_identifiers(coordinator: EzdisCoordinator) -> set[str]:
+    """Return the identifiers of our devices that are still in Home Assistant."""
+    return {
+        identifier
+        for device in dr.async_entries_for_config_entry(
+            dr.async_get(coordinator.hass), coordinator.config_entry.entry_id
+        )
+        for domain, identifier in device.identifiers
+        if domain == DOMAIN
+    }
+
+
+def deleted_chargers(coordinator: EzdisCoordinator, known: set[int]) -> set[int]:
+    """Return the known chargers that left the account and whose device was deleted in Home Assistant.
+
+    They are forgotten, so that a charger restored in the account gets its entities again.
+    """
+    missing = known - set(coordinator.data.chargers)
+    if not missing:
+        return set()
+    account = coordinator.config_entry.unique_id or coordinator.api.account
+    identifiers = _device_identifiers(coordinator)
+    return {
+        charger_id
+        for charger_id in missing
+        if f"{account}_{charger_id}" not in identifiers
+    }
+
+
+def account_device_deleted(coordinator: EzdisCoordinator) -> bool:
+    """Return true if the energy cost is off and the device of the account was deleted: it is added again if it returns."""
+    if account_energy(coordinator) is not None:
+        return False
+    account = coordinator.config_entry.unique_id or coordinator.api.account
+    return account not in _device_identifiers(coordinator)

@@ -1,6 +1,6 @@
 [project]
 name = "home-assistant-ezdis"
-version = "0.7.0"
+version = "0.7.1"
 description = "Home Assistant integration for the EV chargers of an EzDIS account (live data and home meter)."
 readme = "README.md"
 license = "MIT"

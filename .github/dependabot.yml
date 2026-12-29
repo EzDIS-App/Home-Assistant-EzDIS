@@ -10,6 +10,9 @@ updates:
 
   - package-ecosystem: pip
     directory: /
+    # The oldest supported Home Assistant is pinned there on purpose.
+    exclude-paths:
+      - requirements_test_minimum.txt
     schedule:
       interval: weekly
     groups:

@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "Cuenta de EzDIS",
-        "description": "Crear un token en la app de EzDIS: Cargadores › Ajustes › Home Assistant. Lee los cargadores y, si se configura el medidor de la casa, también manda sus lecturas; no puede iniciar, detener ni cambiar nada. Escribir la dirección con la que se abre la app.",
+        "description": "Crear un token en la app de EzDIS: Cargadores eléctricos › Ajustes generales › Home Assistant. Lee los cargadores y, si se configura el medidor de la casa, también manda sus lecturas; no puede iniciar, detener ni cambiar nada. Escribir la dirección con la que se abre la app.",
         "data": {
           "account": "Dirección de la cuenta",
           "token": "Token de la integración"
         },
         "data_description": {
-          "account": "Por ejemplo empresa.ezdis.net"
+          "account": "Por ejemplo empresa.ezdis.net",
+          "token": "El que se creó en la app. Se muestra una sola vez: si se perdió, crear otro."
         },
         "sections": {
           "advanced": {
@@ -18,15 +19,22 @@
             "data": {
               "api_url": "URL de la API",
               "allow_insecure_http": "Acepto http sin cifrar"
+            },
+            "data_description": {
+              "api_url": "Dirección del servidor propio, con https://.",
+              "allow_insecure_http": "Solo para un servidor en la red de la casa: el token viaja sin cifrar."
             }
           }
         }
       },
       "reauth_confirm": {
         "title": "Token nuevo para {account}",
-        "description": "El token se revocó o ya no tiene acceso. Crear uno nuevo en Cargadores › Ajustes › Home Assistant.",
+        "description": "El token se revocó o ya no tiene acceso. Crear uno nuevo en Cargadores eléctricos › Ajustes generales › Home Assistant.",
         "data": {
           "token": "Token de la integración"
+        },
+        "data_description": {
+          "token": "El que se creó en la app. Se muestra una sola vez: si se perdió, crear otro."
         }
       },
       "reconfigure": {
@@ -45,6 +53,10 @@
             "data": {
               "api_url": "URL de la API",
               "allow_insecure_http": "Acepto http sin cifrar"
+            },
+            "data_description": {
+              "api_url": "Dirección del servidor propio, con https://.",
+              "allow_insecure_http": "Solo para un servidor en la red de la casa: el token viaja sin cifrar."
             }
           }
         }
@@ -80,7 +92,7 @@
         "sections": {
           "site_meter": {
             "name": "Medidor de la casa (opcional)",
-            "description": "Para el costo de cada carga con paneles solares: Home Assistant le manda a EzDIS la potencia de red de la casa cada minuto. Elegí un sensor de potencia con signo (+ importa, − exporta, como el P1 de HomeWizard o DSMR) o uno de importación y otro de exportación. También sirven contadores de energía (kWh) en su lugar.",
+            "description": "Para el costo de cada carga con paneles solares: Home Assistant le manda a EzDIS la potencia de red de la casa cada minuto. Elegir un sensor de potencia con signo (+ importa, − exporta, como el P1 de HomeWizard o DSMR) o uno de importación y otro de exportación. También sirven contadores de energía (kWh) en su lugar.",
             "data": {
               "grid_power": "Potencia de red (con signo)",
               "grid_import_power": "Potencia importada de la red",
@@ -94,7 +106,7 @@
             "data_description": {
               "grid_power": "Positiva mientras la casa toma energía de la red, negativa mientras inyecta.",
               "grid_import_energy": "Solo si no hay sensor de potencia: el contador de importación del medidor, en kWh o Wh.",
-              "invert_sign": "Marcalo si el sensor da negativo mientras la casa toma energía de la red.",
+              "invert_sign": "Marcar si el sensor da negativo mientras la casa toma energía de la red.",
               "chargers": "Los cargadores que están detrás de este medidor. Vacío: todos."
             }
           }
@@ -102,8 +114,9 @@
       }
     },
     "error": {
-      "site_meter_no_grid": "Elegí también un sensor de red: con la producción solar sola no se sabe cuánto toman los cargadores de la red.",
-      "site_meter_grid_twice": "Elegí la potencia de red con signo o los sensores de importación y exportación, no los dos."
+      "site_meter_no_grid": "Elegir también un sensor de red: con la producción solar sola no se sabe cuánto toman los cargadores de la red.",
+      "site_meter_grid_twice": "Elegir la potencia de red con signo o los sensores de importación y exportación, no los dos.",
+      "site_meter_only_export": "Elegir también la importación: lo que la casa exporta no dice cuánto toman de la red los cargadores."
     }
   },
   "entity": {

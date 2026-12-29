@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "Conta EzDIS",
-        "description": "Crie um token no app EzDIS: Carregadores › Configurações › Home Assistant. Ele lê os carregadores e, se você configurar o medidor da casa, também envia as leituras dele; não pode iniciar, parar nem mudar nada. Digite o endereço com que você abre o app.",
+        "description": "Crie um token no app EzDIS: Carregadores elétricos › Ajustes gerais › Home Assistant. Ele lê os carregadores e, se você configurar o medidor da casa, também envia as leituras dele; não pode iniciar, parar nem mudar nada. Digite o endereço com que você abre o app.",
         "data": {
           "account": "Endereço da conta",
           "token": "Token da integração"
         },
         "data_description": {
-          "account": "Por exemplo empresa.ezdis.net"
+          "account": "Por exemplo empresa.ezdis.net",
+          "token": "O que foi criado no app. Ele aparece uma única vez: se foi perdido, crie outro."
         },
         "sections": {
           "advanced": {
@@ -18,15 +19,22 @@
             "data": {
               "api_url": "URL da API",
               "allow_insecure_http": "Aceitar http sem criptografia"
+            },
+            "data_description": {
+              "api_url": "Endereço do seu próprio servidor, com https://.",
+              "allow_insecure_http": "Só para um servidor na rede da casa: o token trafega sem criptografia."
             }
           }
         }
       },
       "reauth_confirm": {
         "title": "Novo token para {account}",
-        "description": "O token foi revogado ou não tem mais acesso. Crie um novo em Carregadores › Configurações › Home Assistant.",
+        "description": "O token foi revogado ou não tem mais acesso. Crie um novo em Carregadores elétricos › Ajustes gerais › Home Assistant.",
         "data": {
           "token": "Token da integração"
+        },
+        "data_description": {
+          "token": "O que foi criado no app. Ele aparece uma única vez: se foi perdido, crie outro."
         }
       },
       "reconfigure": {
@@ -45,6 +53,10 @@
             "data": {
               "api_url": "URL da API",
               "allow_insecure_http": "Aceitar http sem criptografia"
+            },
+            "data_description": {
+              "api_url": "Endereço do seu próprio servidor, com https://.",
+              "allow_insecure_http": "Só para um servidor na rede da casa: o token trafega sem criptografia."
             }
           }
         }
@@ -103,7 +115,8 @@
     },
     "error": {
       "site_meter_no_grid": "Escolha também um sensor da rede: só a produção solar não diz quanto os carregadores tiram da rede.",
-      "site_meter_grid_twice": "Escolha a potência da rede com sinal ou os sensores de importação e exportação, não os dois."
+      "site_meter_grid_twice": "Escolha a potência da rede com sinal ou os sensores de importação e exportação, não os dois.",
+      "site_meter_only_export": "Escolha também o sensor de importação: o que a casa injeta não diz quanto os carregadores consomem da rede."
     }
   },
   "entity": {

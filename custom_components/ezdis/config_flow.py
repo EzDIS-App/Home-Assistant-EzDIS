@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final
 
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import (
@@ -82,7 +82,7 @@ ADVANCED = "advanced"
 
 
 def _advanced_section(api_url: str | None = None, allow_http: bool = False) -> section:
-    """Build the collapsed «own server» section, prefilled when reconfiguring."""
+    """Build the «own server» section: collapsed when empty, open and prefilled when there is an address."""
     api_url_key = (
         vol.Optional(CONF_API_URL, description={"suggested_value": api_url})
         if api_url
@@ -106,6 +106,11 @@ def _api_url_from(user_input: Mapping[str, Any]) -> tuple[str | None, bool]:
     return api_url, bool(advanced.get(CONF_ALLOW_HTTP, False))
 
 
+def _clean_token(value: str | None) -> str:
+    """Return the token without the spaces and line breaks that a copy can bring."""
+    return "".join((value or "").split())
+
+
 class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add an EzDIS/EzGYM account."""
 
@@ -119,7 +124,8 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
         if api_url and not (
             is_secure_api_url(api_url) or (allow_http and allows_plain_http(api_url))
         ):
-            return {CONF_API_URL: "insecure_url"}
+            # «base»: the field is inside a section, where the form does not show errors of its own.
+            return {"base": "insecure_url"}
         api = EzdisApi(
             async_get_clientsession(self.hass),
             account,
@@ -127,6 +133,8 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
             api_url,
             self.hass.config.language,
         )
+        if not token:
+            return {"base": "invalid_auth"}
         try:
             await api.async_get_live()
         except EzdisAuthError:
@@ -144,15 +152,21 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Account address and token."""
         errors: dict[str, str] = {}
+        api_url: str | None = None
+        allow_http = False
         if user_input is not None:
             account = normalize_account(user_input[CONF_ACCOUNT])
-            token = user_input[CONF_TOKEN].strip()
+            token = _clean_token(user_input[CONF_TOKEN])
             api_url, allow_http = _api_url_from(user_input)
-            await self.async_set_unique_id(account)
-            self._abort_if_unique_id_configured()
-            errors = await self._async_validate(
-                account, token, api_url, allow_http=allow_http
-            )
+            if account:
+                # A form left open in another tab must not block this one.
+                await self.async_set_unique_id(account, raise_on_progress=False)
+                self._abort_if_unique_id_configured()
+                errors = await self._async_validate(
+                    account, token, api_url, allow_http=allow_http
+                )
+            else:
+                errors = {"base": "invalid_account"}
             if not errors:
                 data = {CONF_ACCOUNT: account, CONF_TOKEN: token}
                 if api_url:
@@ -167,7 +181,7 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_ACCOUNT, default=(user_input or {}).get(CONF_ACCOUNT, "")
                     ): str,
                     vol.Required(CONF_TOKEN): TOKEN_SELECTOR,
-                    vol.Optional(ADVANCED): _advanced_section(),
+                    vol.Optional(ADVANCED): _advanced_section(api_url, allow_http),
                 }
             ),
             errors=errors,
@@ -186,7 +200,7 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            token = user_input[CONF_TOKEN].strip()
+            token = _clean_token(user_input[CONF_TOKEN])
             errors = await self._async_validate(
                 entry.data[CONF_ACCOUNT],
                 token,
@@ -214,7 +228,7 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             # An empty token keeps the current one: a password field cannot show it.
-            token = (user_input.get(CONF_TOKEN) or "").strip() or entry.data[CONF_TOKEN]
+            token = _clean_token(user_input.get(CONF_TOKEN)) or entry.data[CONF_TOKEN]
             api_url, allow_http = _api_url_from(user_input)
             errors = await self._async_validate(
                 account, token, api_url, allow_http=allow_http
@@ -228,16 +242,15 @@ class EzdisConfigFlow(ConfigFlow, domain=DOMAIN):
                     data[CONF_CHARGERS_SENT] = entry.data[CONF_CHARGERS_SENT]
                 return self.async_update_reload_and_abort(entry, data=data)
 
-        current_url: str | None = entry.data.get(CONF_API_URL)
+        if user_input is None:
+            api_url = entry.data.get(CONF_API_URL)
+            allow_http = api_url is not None and not is_secure_api_url(api_url)
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema(
                 {
                     vol.Optional(CONF_TOKEN): TOKEN_SELECTOR,
-                    vol.Optional(ADVANCED): _advanced_section(
-                        current_url,
-                        current_url is not None and not is_secure_api_url(current_url),
-                    ),
+                    vol.Optional(ADVANCED): _advanced_section(api_url, allow_http),
                 }
             ),
             description_placeholders={"account": account},
@@ -279,6 +292,12 @@ SITE_METER_SELECTORS: dict[str, EntitySelector] = {
 }
 
 
+# The cost needs what the house takes from the grid; what it feeds in is not enough.
+IMPORT_OPTIONS: Final = frozenset(
+    {CONF_GRID_POWER, CONF_GRID_IMPORT_POWER, CONF_GRID_IMPORT_ENERGY}
+)
+
+
 def _suggested(key: str, value: Any) -> vol.Optional:
     """Return an optional field prefilled with value (a suggested value, so it can be emptied)."""
     if value in (None, "", []):
@@ -304,6 +323,8 @@ def site_meter_from(
         CONF_GRID_IMPORT_POWER in sensors or CONF_GRID_EXPORT_POWER in sensors
     ):
         return None, "site_meter_grid_twice"
+    if sensors.keys().isdisjoint(IMPORT_OPTIONS):
+        return None, "site_meter_only_export"
     chargers = sorted({int(charger) for charger in values.get(CONF_CHARGERS) or []})
     return {
         **sensors,

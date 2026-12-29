@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "EzDIS-Konto",
-        "description": "Erstelle in der EzDIS-App einen Token: Ladestationen › Einstellungen › Home Assistant. Er liest die Ladestationen und schickt, wenn du den Hauszähler einrichtest, auch dessen Messwerte; starten, stoppen oder ändern kann er nichts. Gib die Adresse ein, mit der du die App öffnest.",
+        "description": "Erstelle in der EzDIS-App einen Token: Ladestationen › Allgemeine Einstellungen › Home Assistant. Er liest die Ladestationen und schickt, wenn du den Hauszähler einrichtest, auch dessen Messwerte; starten, stoppen oder ändern kann er nichts. Gib die Adresse ein, mit der du die App öffnest.",
         "data": {
           "account": "Kontoadresse",
           "token": "Token der Integration"
         },
         "data_description": {
-          "account": "Zum Beispiel firma.ezdis.net"
+          "account": "Zum Beispiel firma.ezdis.net",
+          "token": "Der in der App erstellte Token. Er wird nur einmal angezeigt: Ist er verloren, erstelle einen neuen."
         },
         "sections": {
           "advanced": {
@@ -18,15 +19,22 @@
             "data": {
               "api_url": "API-URL",
               "allow_insecure_http": "Unverschlüsseltes http akzeptieren"
+            },
+            "data_description": {
+              "api_url": "Adresse deines eigenen Servers, mit https://.",
+              "allow_insecure_http": "Nur für einen Server im Heimnetz: Der Token wird unverschlüsselt übertragen."
             }
           }
         }
       },
       "reauth_confirm": {
         "title": "Neuer Token für {account}",
-        "description": "Der Token wurde widerrufen oder hat keinen Zugriff mehr. Erstelle einen neuen unter Ladestationen › Einstellungen › Home Assistant.",
+        "description": "Der Token wurde widerrufen oder hat keinen Zugriff mehr. Erstelle einen neuen unter Ladestationen › Allgemeine Einstellungen › Home Assistant.",
         "data": {
           "token": "Token der Integration"
+        },
+        "data_description": {
+          "token": "Der in der App erstellte Token. Er wird nur einmal angezeigt: Ist er verloren, erstelle einen neuen."
         }
       },
       "reconfigure": {
@@ -45,6 +53,10 @@
             "data": {
               "api_url": "API-URL",
               "allow_insecure_http": "Unverschlüsseltes http akzeptieren"
+            },
+            "data_description": {
+              "api_url": "Adresse deines eigenen Servers, mit https://.",
+              "allow_insecure_http": "Nur für einen Server im Heimnetz: Der Token wird unverschlüsselt übertragen."
             }
           }
         }
@@ -103,7 +115,8 @@
     },
     "error": {
       "site_meter_no_grid": "Wähle auch einen Netzsensor: Die Solarproduktion allein sagt nicht, was die Ladestationen aus dem Netz beziehen.",
-      "site_meter_grid_twice": "Wähle entweder die Netzleistung mit Vorzeichen oder die Sensoren für Bezug und Einspeisung, nicht beides."
+      "site_meter_grid_twice": "Wähle entweder die Netzleistung mit Vorzeichen oder die Sensoren für Bezug und Einspeisung, nicht beides.",
+      "site_meter_only_export": "Wähle auch den Sensor für den Netzbezug: Die Einspeisung allein sagt nicht, was die Ladestationen aus dem Netz beziehen."
     }
   },
   "entity": {
